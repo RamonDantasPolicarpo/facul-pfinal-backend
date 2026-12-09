@@ -1,0 +1,338 @@
+{
+  "info": {
+    "_postman_id": "a7b8c9d0-1122-4334-8556-778899aabbcc",
+    "name": "Archive API",
+    "description": "Coleção Postman v2.1 para testar todos os endpoints do Archive (Catalogador Inteligente de Documentos com IA Local).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080",
+      "type": "string"
+    },
+    {
+      "key": "token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "categoriaId",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "documentoId",
+      "value": "1",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Register",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Ramon\",\n  \"email\": \"ramon@archive.dev\",\n  \"password\": \"123456\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/register",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "register"]
+            }
+          }
+        },
+        {
+          "name": "Login (salva token automaticamente)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    const data = pm.response.json();",
+                  "    if (data.token) {",
+                  "        pm.collectionVariables.set('token', data.token);",
+                  "    }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"ramon@archive.dev\",\n  \"password\": \"123456\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "login"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Categorias",
+      "item": [
+        {
+          "name": "Listar Categorias",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/categorias",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "categorias"]
+            }
+          }
+        },
+        {
+          "name": "Criar Categoria Personalizada",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    pm.collectionVariables.set('categoriaId', pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Viagens\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/categorias",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "categorias"]
+            }
+          }
+        },
+        {
+          "name": "Atualizar Categoria Personalizada",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Viagens Corporativas\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/categorias/{{categoriaId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "categorias", "{{categoriaId}}"]
+            }
+          }
+        },
+        {
+          "name": "Excluir Categoria Personalizada",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/api/categorias/{{categoriaId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "categorias", "{{categoriaId}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Documentos",
+      "item": [
+        {
+          "name": "Criar Documento (Texto Colado)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    pm.collectionVariables.set('documentoId', pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "texto",
+                  "value": "Comprovante de pagamento referente à fatura de energia elétrica do mês atual no valor de R$ 245,90.",
+                  "type": "text"
+                },
+                {
+                  "key": "titulo",
+                  "value": "Conta de Energia",
+                  "type": "text",
+                  "disabled": true
+                },
+                {
+                  "key": "categoriaId",
+                  "value": "",
+                  "type": "text",
+                  "disabled": true
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/documentos",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "documentos"]
+            }
+          }
+        },
+        {
+          "name": "Criar Documento (Arquivo + Orientação Opcional)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    pm.collectionVariables.set('documentoId', pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "arquivo",
+                  "type": "file",
+                  "src": ""
+                },
+                {
+                  "key": "texto",
+                  "value": "Destacar valores e datas de vencimento",
+                  "type": "text",
+                  "disabled": true
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/documentos",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "documentos"]
+            }
+          }
+        },
+        {
+          "name": "Listar Documentos",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/documentos?page=0&size=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "documentos"],
+              "query": [
+                { "key": "page", "value": "0" },
+                { "key": "size", "value": "10" },
+                { "key": "categoriaId", "value": "", "disabled": true },
+                { "key": "statusAnalise", "value": "ANALISADO", "disabled": true },
+                { "key": "q", "value": "", "disabled": true }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Buscar Documento por ID",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/documentos/{{documentoId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "documentos", "{{documentoId}}"]
+            }
+          }
+        },
+        {
+          "name": "Atualizar Documento (REVISADO)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"titulo\": \"Documento Revisado\",\n  \"resumo\": \"Resumo ajustado manualmente\",\n  \"categoriaId\": {{categoriaId}},\n  \"tags\": [\"revisado\", \"archive\"]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/documentos/{{documentoId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "documentos", "{{documentoId}}"]
+            }
+          }
+        },
+        {
+          "name": "Reanalisar Documento com IA",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/documentos/{{documentoId}}/analisar",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "documentos", "{{documentoId}}", "analisar"]
+            }
+          }
+        },
+        {
+          "name": "Aceitar Categoria Sugerida",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/documentos/{{documentoId}}/aceitar-sugestao",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "documentos", "{{documentoId}}", "aceitar-sugestao"]
+            }
+          }
+        },
+        {
+          "name": "Excluir Documento",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/api/documentos/{{documentoId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "documentos", "{{documentoId}}"]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
