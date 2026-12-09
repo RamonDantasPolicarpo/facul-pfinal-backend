@@ -57,24 +57,47 @@ Organizar documentos variados (comprovantes, contratos, materiais acadêmicos, a
 - [docs/ers.md](./docs/ers.md) — Especificação de Requisitos de Software (ERS/SRS)
 - [docs/diagramas.md](./docs/diagramas.md) — Diagramas de Casos de Uso, DER, Classes e Sequência
 - [docs/adr/](./docs/adr/) — Architecture Decision Records (ADRs 0001–0004)
+- [docs/postman/archive-collection.json](./docs/postman/archive-collection.json) — Coleção Postman v2.1 pronta para importar
 - [CLAUDE.md](./CLAUDE.md) — Convenções de execução, Git e setup das skills
 
 ---
 
 ## Como Executar
 
-> **Nota:** Os containers (`docker-compose.yml` + `Dockerfile`) e os endpoints de negócio estão sendo implementados de forma incremental nas issues do repositório (`#2` a `#9`).
-
 ### Pré-requisitos
 - Docker + Docker Compose
-- *(Opcional para rodar fora do Docker)* Java 21 + Maven Wrapper (`./mvnw`)
+- *(Opcional para rodar testes localmente sem Docker)* Java 21
 
-### Subindo com Docker Compose (quando a Issue #2 estiver concluída)
+### 1. Subir o ambiente completo (API + PostgreSQL + Ollama)
 ```bash
-docker compose up --build
+docker compose up --build -d
 ```
-- **Painel Web:** `http://localhost:8080/`
+
+### 2. Baixar o modelo de IA local no container Ollama (apenas na primeira vez)
+```bash
+docker exec -it archive-ollama ollama pull qwen2.5:1.5b
+```
+*(Em máquinas com mais RAM, é possível usar `llama3.2:3b` ajustando `OLLAMA_MODEL`.)*
+
+### 3. Acessar a aplicação
 - **Swagger UI:** `http://localhost:8080/swagger-ui.html`
+- **Painel Web:** `http://localhost:8080/` *(em desenvolvimento na Issue #8)*
+- **Postman:** importe [docs/postman/archive-collection.json](./docs/postman/archive-collection.json) (o Login já salva o JWT automaticamente).
+
+### 4. Executar os testes automatizados
+No Windows:
+```powershell
+.\mvnw.cmd test
+```
+No Linux/macOS:
+```bash
+./mvnw test
+```
+
+### 5. Inspecionar o banco PostgreSQL (opcional)
+```bash
+docker exec -it archive-postgres psql -U postgres -d archive
+```
 
 ### Variáveis de Ambiente Principais
 | Variável | Descrição | Padrão sugerido |
