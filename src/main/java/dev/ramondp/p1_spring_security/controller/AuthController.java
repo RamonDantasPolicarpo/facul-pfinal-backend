@@ -5,6 +5,7 @@ import dev.ramondp.p1_spring_security.dto.response.LoginResponse;
 import dev.ramondp.p1_spring_security.dto.response.RegisterUserResponse;
 import dev.ramondp.p1_spring_security.dto.resquest.LoginRequest;
 import dev.ramondp.p1_spring_security.dto.resquest.RegisterUserRequest;
+import dev.ramondp.p1_spring_security.exception.BusinessConflictException;
 import jakarta.validation.Valid;
 import dev.ramondp.p1_spring_security.model.User;
 import org.springframework.http.HttpStatus;
@@ -49,6 +50,10 @@ public class AuthController {
 
     @PostMapping("/register")
     public ResponseEntity<RegisterUserResponse> register(@Valid @RequestBody RegisterUserRequest request) {
+        if (userRepository.findUserByEmail(request.email()).isPresent()) {
+            throw new BusinessConflictException("E-mail já cadastrado");
+        }
+
         User novoUser = new User();
         novoUser.setPassword(passwordEncoder.encode(request.password()));
         novoUser.setEmail(request.email());
