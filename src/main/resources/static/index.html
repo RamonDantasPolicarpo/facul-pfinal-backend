@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Archive — Catalogador Inteligente de Documentos</title>
+    <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+
+<!-- ===================== Autenticação ===================== -->
+<section id="view-auth" class="auth-wrapper hidden">
+    <div class="auth-card">
+        <h1 class="brand">Archive</h1>
+        <p class="muted">Catalogador inteligente de documentos com IA local</p>
+
+        <div class="tabs">
+            <button type="button" class="tab active" data-auth-tab="login">Entrar</button>
+            <button type="button" class="tab" data-auth-tab="register">Cadastrar</button>
+        </div>
+
+        <div id="auth-alert" class="alert hidden"></div>
+
+        <form id="form-login" class="form">
+            <label>E-mail
+                <input type="email" name="email" required autocomplete="username">
+            </label>
+            <label>Senha
+                <input type="password" name="password" required autocomplete="current-password">
+            </label>
+            <button type="submit" class="btn primary">Entrar</button>
+        </form>
+
+        <form id="form-register" class="form hidden">
+            <label>Nome
+                <input type="text" name="name" required autocomplete="name">
+            </label>
+            <label>E-mail
+                <input type="email" name="email" required autocomplete="email">
+            </label>
+            <label>Senha
+                <input type="password" name="password" required autocomplete="new-password">
+            </label>
+            <button type="submit" class="btn primary">Criar conta</button>
+        </form>
+    </div>
+</section>
+
+<!-- ===================== Painel autenticado ===================== -->
+<section id="view-app" class="hidden">
+    <header class="topbar">
+        <span class="brand">Archive</span>
+        <span id="user-email" class="muted"></span>
+        <button type="button" id="btn-logout" class="btn small">Sair</button>
+    </header>
+
+    <div id="app-alert" class="alert hidden"></div>
+
+    <main class="layout">
+        <!-- Coluna esquerda: envio + categorias -->
+        <aside class="col-side">
+            <div class="card">
+                <h2>Enviar Documento</h2>
+                <p class="muted small">Cole um texto, anexe um arquivo (.txt, .pdf, .png, .jpg — até 25 MB) ou envie ambos: com arquivo, o texto vira orientação para a IA.</p>
+                <form id="form-upload" class="form">
+                    <label>Título (opcional)
+                        <input type="text" name="titulo" maxlength="200">
+                    </label>
+                    <label>Arquivo (opcional)
+                        <input type="file" name="arquivo" accept=".txt,.pdf,.png,.jpg,.jpeg,text/plain,application/pdf,image/png,image/jpeg">
+                    </label>
+                    <label><span id="label-texto">Texto do Documento</span>
+                        <textarea name="texto" rows="6" placeholder="Cole aqui o conteúdo do Documento ou, se anexou um arquivo, uma orientação para a IA."></textarea>
+                    </label>
+                    <label>Categoria (opcional)
+                        <select name="categoriaId" data-categorias="auto"></select>
+                    </label>
+                    <button type="submit" class="btn primary">Enviar e analisar</button>
+                </form>
+            </div>
+
+            <div class="card">
+                <h2>Categorias</h2>
+                <form id="form-categoria" class="form inline">
+                    <input type="text" name="nome" placeholder="Nova Categoria Personalizada" maxlength="100" required>
+                    <button type="submit" class="btn">Criar</button>
+                </form>
+                <ul id="lista-categorias" class="cat-list"></ul>
+            </div>
+        </aside>
+
+        <!-- Coluna principal: listagem / detalhe -->
+        <section class="col-main">
+            <div id="panel-lista" class="card">
+                <h2>Meus Documentos</h2>
+                <form id="form-filtros" class="filters">
+                    <input type="search" name="q" placeholder="Buscar por texto...">
+                    <select name="categoriaId" data-categorias="todas"></select>
+                    <select name="statusAnalise">
+                        <option value="">Todos os status</option>
+                        <option value="ANALISADO">ANALISADO</option>
+                        <option value="PENDENTE_IA">PENDENTE_IA</option>
+                        <option value="REVISADO">REVISADO</option>
+                    </select>
+                    <button type="submit" class="btn">Filtrar</button>
+                    <button type="button" id="btn-limpar-filtros" class="btn ghost">Limpar</button>
+                </form>
+                <div id="lista-documentos"></div>
+                <div class="pager">
+                    <button type="button" id="btn-prev" class="btn small">&larr; Anterior</button>
+                    <span id="pager-info" class="muted small"></span>
+                    <button type="button" id="btn-next" class="btn small">Próxima &rarr;</button>
+                </div>
+            </div>
+
+            <div id="panel-detalhe" class="card hidden">
+                <div class="detail-head">
+                    <button type="button" id="btn-voltar" class="btn small ghost">&larr; Voltar</button>
+                    <h2 id="det-titulo"></h2>
+                    <span id="det-status" class="badge"></span>
+                </div>
+
+                <dl class="meta">
+                    <dt>Categoria</dt><dd id="det-categoria"></dd>
+                    <dt>Categoria Sugerida</dt><dd id="det-sugerida"></dd>
+                    <dt>Tags</dt><dd id="det-tags"></dd>
+                    <dt>Tipo de entrada</dt><dd id="det-tipo"></dd>
+                    <dt>Arquivo original</dt><dd id="det-arquivo"></dd>
+                    <dt>Criado em</dt><dd id="det-criado"></dd>
+                    <dt>Atualizado em</dt><dd id="det-atualizado"></dd>
+                </dl>
+
+                <div class="actions">
+                    <button type="button" id="btn-aceitar" class="btn primary hidden">Aceitar sugestão</button>
+                    <button type="button" id="btn-reanalisar" class="btn">Reanalisar</button>
+                    <button type="button" id="btn-excluir" class="btn danger">Excluir</button>
+                </div>
+
+                <h3>Resumo</h3>
+                <p id="det-resumo" class="pre"></p>
+
+                <h3>Edição manual</h3>
+                <p class="muted small">Salvar marca o Status de Análise como REVISADO.</p>
+                <form id="form-editar" class="form">
+                    <label>Título
+                        <input type="text" name="titulo" maxlength="200" required>
+                    </label>
+                    <label>Resumo
+                        <textarea name="resumo" rows="4"></textarea>
+                    </label>
+                    <label>Categoria
+                        <select name="categoriaId" data-categorias="obrigatoria" required></select>
+                    </label>
+                    <label>Tags (separadas por vírgula)
+                        <input type="text" name="tags">
+                    </label>
+                    <button type="submit" class="btn primary">Salvar alterações</button>
+                </form>
+
+                <h3>Conteúdo extraído</h3>
+                <pre id="det-conteudo" class="content-box"></pre>
+            </div>
+        </section>
+    </main>
+</section>
+
+<div id="loading" class="loading hidden"><div class="spinner"></div><span id="loading-text">Carregando...</span></div>
+
+<script src="/js/app.js"></script>
+</body>
+</html>
