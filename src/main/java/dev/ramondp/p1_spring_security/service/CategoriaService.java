@@ -8,6 +8,7 @@ import dev.ramondp.p1_spring_security.exception.ResourceNotFoundException;
 import dev.ramondp.p1_spring_security.model.Categoria;
 import dev.ramondp.p1_spring_security.model.User;
 import dev.ramondp.p1_spring_security.repository.CategoriaRepository;
+import dev.ramondp.p1_spring_security.repository.DocumentoRepository;
 import dev.ramondp.p1_spring_security.repository.UserRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,10 +19,15 @@ import java.util.List;
 public class CategoriaService {
 
     private final CategoriaRepository categoriaRepository;
+    private final DocumentoRepository documentoRepository;
     private final UserRepository userRepository;
 
-    public CategoriaService(CategoriaRepository categoriaRepository, UserRepository userRepository) {
+    public CategoriaService(
+            CategoriaRepository categoriaRepository,
+            DocumentoRepository documentoRepository,
+            UserRepository userRepository) {
         this.categoriaRepository = categoriaRepository;
+        this.documentoRepository = documentoRepository;
         this.userRepository = userRepository;
     }
 
@@ -62,6 +68,9 @@ public class CategoriaService {
     @Transactional
     public void excluir(Long usuarioId, Long categoriaId) {
         Categoria categoria = buscarCategoriaEditavel(usuarioId, categoriaId, "excluídas");
+        if (documentoRepository.existsByCategoriaId(categoriaId)) {
+            throw new BusinessConflictException("Não é possível excluir uma categoria que possui documentos vinculados");
+        }
         categoriaRepository.delete(categoria);
     }
 
