@@ -11,6 +11,7 @@ import dev.ramondp.p1_spring_security.model.User;
 import dev.ramondp.p1_spring_security.repository.CategoriaRepository;
 import dev.ramondp.p1_spring_security.repository.DocumentoRepository;
 import dev.ramondp.p1_spring_security.repository.UserRepository;
+import dev.ramondp.p1_spring_security.service.extracao.ExtratorTextoDocumento;
 import jakarta.persistence.criteria.Predicate;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -29,14 +30,17 @@ public class DocumentoService {
     private final DocumentoRepository documentoRepository;
     private final CategoriaRepository categoriaRepository;
     private final UserRepository userRepository;
+    private final ExtratorTextoDocumento extratorTextoDocumento;
 
     public DocumentoService(
             DocumentoRepository documentoRepository,
             CategoriaRepository categoriaRepository,
-            UserRepository userRepository) {
+            UserRepository userRepository,
+            ExtratorTextoDocumento extratorTextoDocumento) {
         this.documentoRepository = documentoRepository;
         this.categoriaRepository = categoriaRepository;
         this.userRepository = userRepository;
+        this.extratorTextoDocumento = extratorTextoDocumento;
     }
 
     @Transactional
@@ -53,21 +57,29 @@ public class DocumentoService {
             throw new BadRequestException("Informe um texto ou envie um arquivo");
         }
 
-        if (temArquivo) {
-            throw new BadRequestException("Upload de arquivos será habilitado na próxima etapa; envie texto por enquanto");
-        }
-
         User usuario = userRepository.findById(usuarioId)
                 .orElseThrow(() -> new ResourceNotFoundException("Usuário não encontrado"));
 
         Categoria categoria = resolverCategoria(usuarioId, categoriaId);
-        String conteudoLimpo = texto.trim();
+        String conteudoLimpo;
+        String tipoEntrada;
+        String nomeArquivoOriginal = null;
+
+        if (temArquivo) {
+            conteudoLimpo = extratorTextoDocumento.extrair(arquivo);
+            nomeArquivoOriginal = arquivo.getOriginalFilename();
+            tipoEntrada = temTexto ? "ARQUIVO_COM_ORIENTACAO" : "ARQUIVO";
+        } else {
+            conteudoLimpo = texto.trim();
+            tipoEntrada = "TEXTO";
+        }
 
         Documento doc = new Documento();
         doc.setUsuario(usuario);
         doc.setCategoria(categoria);
-        doc.setTitulo(resolverTitulo(titulo, conteudoLimpo));
-        doc.setTipoEntrada("TEXTO");
+        doc.setTitulo(resolverTitulo(titulo, nomeArquivoOriginal, conteudoLimpo));
+        doc.setNomeArquivoOriginal(nomeArquivoOriginal);
+        doc.setTipoEntrada(tipoEntrada);
         doc.setConteudoExtraido(conteudoLimpo);
         doc.setResumo(gerarResumoProvisorio(conteudoLimpo));
         doc.setStatusAnalise(StatusAnalise.PENDENTE_IA);
@@ -153,10 +165,13 @@ public class DocumentoService {
         return categoria;
     }
 
-    private String resolverTitulo(String titulo, String conteudo) {
+    private String resolverTitulo(String titulo, String nomeArquivo, String conteudo) {
         if (titulo != null && !titulo.isBlank()) {
             String limpo = titulo.trim();
             return limpo.length() > 200 ? limpo.substring(0, 200) : limpo;
+        }
+        if (nomeArquivo != null && !nomeArquivo.isBlank()) {
+            return nomeArquivo.length() > 200 ? nomeArquivo.substring(0, 200) : nomeArquivo;
         }
         String primeiraLinha = conteudo.lines().findFirst().orElse("Documento sem título").trim();
         if (primeiraLinha.isBlank()) {
