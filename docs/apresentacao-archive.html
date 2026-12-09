@@ -422,6 +422,9 @@
             font-size: 15px;
             font-weight: 700;
             color: var(--ink);
+        }
+
+        .bullet-icon:not([class*="bg-"]) {
             background: var(--amber-soft);
         }
 
@@ -555,6 +558,13 @@
             border: 3px solid var(--ink);
             border-radius: 999px;
             box-shadow: 4px 4px 0px var(--ink);
+            transition: opacity 0.25s ease, transform 0.25s ease;
+        }
+
+        .deck-controls.hidden {
+            opacity: 0;
+            pointer-events: none;
+            transform: translateX(-50%) translateY(24px);
         }
 
         .ctrl-btn {
@@ -682,7 +692,7 @@
                         </div>
 
                         <div class="author-bar reveal d5">
-                            <span>👥 <strong>Dupla:</strong> Ramon Dantas Policarpo &amp; João</span>
+                            <span>👥 <strong>Dupla:</strong> Ramon Dantas Policarpo &amp; João Gabriel</span>
                             <span class="badge bg-amber">Prof. Daniel Lim-Apo</span>
                         </div>
                     </div>
@@ -958,7 +968,7 @@
                                 <rect x="4" y="4" width="935" height="120" rx="18" fill="#182230"/>
                                 <rect x="0" y="0" width="935" height="120" rx="18" fill="#e0e7ff" stroke="#182230" stroke-width="3.5"/>
                                 <text x="30" y="44" font-family="Bricolage Grotesque" font-weight="800" font-size="24" fill="#182230">5. Isolamento Estrito por Usuário (RN01)</text>
-                                <text x="30" y="84" font-family="Plus Jakarta Sans" font-weight="600" font-size="19" fill="#182230">Controllers passam <code>authentication.getPrincipal()</code> (userId) → usuário B nunca acessa recursos de A (404).</text>
+                                <text x="30" y="84" font-family="Plus Jakarta Sans" font-weight="600" font-size="19" fill="#182230">Controllers passam <tspan font-family="JetBrains Mono" font-weight="700">authentication.getPrincipal()</tspan> (userId) → usuário B nunca acessa dados de A (404).</text>
                             </g>
                         </svg>
                     </div>
@@ -1319,17 +1329,49 @@
                 <h2 class="reveal d2">Testes Automatizados &amp; Documentação</h2>
                 <p class="subtitle reveal d2" style="margin-bottom: 28px;">Suíte rápida e determinística testando pelo seam HTTP (<code class="mono">MockMvc</code> + Spring Security ativo).</p>
 
-                <div class="grid-2" style="gap: 32px; height: 660px;">
-                    <div class="card reveal d3">
-                        <span class="badge bg-emerald" style="margin-bottom: 16px;">10 TESTES PASSANDO (.\mvnw.cmd test)</span>
-                        <h3 style="margin-bottom: 18px;">Cobertura End-to-End &amp; Unitária</h3>
-                        <ul class="bullet-list">
-                            <li><span class="bullet-icon bg-emerald">✓</span><span><strong>AuthControllerTest (2):</strong> registro, conflito 409 em e-mail duplicado, login JWT, bloqueio 401 e OpenAPI público.</span></li>
-                            <li><span class="bullet-icon bg-emerald">✓</span><span><strong>CategoriaControllerTest (1):</strong> 6 globais, bloqueio 403 em padrão, CRUD e isolamento entre usuários.</span></li>
-                            <li><span class="bullet-icon bg-emerald">✓</span><span><strong>DocumentoControllerTest (1):</strong> CRUD completo, filtros, <code>REVISADO</code>, isolamento e <code>409</code> em categoria em uso.</span></li>
-                            <li><span class="bullet-icon bg-emerald">✓</span><span><strong>ExtratorTextoHibridoTest (3):</strong> <code>.txt</code> UTF-8, <code>.pdf</code> PDFBox e OCR até 5 páginas com stub.</span></li>
-                            <li><span class="bullet-icon bg-emerald">✓</span><span><strong>DocumentoIaIntegrationTest (2 + 1 ctx):</strong> classificação, sugestão, aceitar-sugestão e fallback <code>PENDENTE_IA</code>.</span></li>
-                        </ul>
+                <div class="grid-2" style="gap: 32px; height: 675px;">
+                    <div class="card reveal d3" style="display: flex; flex-direction: column; justify-content: space-between;">
+                        <div>
+                            <span class="badge bg-emerald" style="margin-bottom: 14px;">10 TESTES PASSANDO (.\mvnw.cmd test)</span>
+                            <h3 style="margin-bottom: 16px;">Cobertura por Camada &amp; Regra</h3>
+                            <div style="display: flex; flex-direction: column; gap: 12px;">
+                                <div class="card-sm" style="padding: 14px 18px; display: flex; align-items: center; justify-content: space-between; gap: 16px;">
+                                    <div>
+                                        <strong style="font-size: 20px;">Autenticação &amp; JWT</strong>
+                                        <div style="font-size: 17px; color: var(--ink-soft);">Registro, 409 e-mail duplicado, login JWT e bloqueio 401</div>
+                                    </div>
+                                    <span class="badge bg-emerald">2 testes</span>
+                                </div>
+                                <div class="card-sm" style="padding: 14px 18px; display: flex; align-items: center; justify-content: space-between; gap: 16px;">
+                                    <div>
+                                        <strong style="font-size: 20px;">Categorias (Globais + Usuário)</strong>
+                                        <div style="font-size: 17px; color: var(--ink-soft);">6 globais, bloqueio 403 em padrão e isolamento entre usuários</div>
+                                    </div>
+                                    <span class="badge bg-emerald">1 teste</span>
+                                </div>
+                                <div class="card-sm" style="padding: 14px 18px; display: flex; align-items: center; justify-content: space-between; gap: 16px;">
+                                    <div>
+                                        <strong style="font-size: 20px;">Documentos, Busca &amp; Conflito 409</strong>
+                                        <div style="font-size: 17px; color: var(--ink-soft);">CRUD, filtros, edição (REVISADO) e bloqueio de categoria em uso</div>
+                                    </div>
+                                    <span class="badge bg-emerald">1 teste</span>
+                                </div>
+                                <div class="card-sm" style="padding: 14px 18px; display: flex; align-items: center; justify-content: space-between; gap: 16px;">
+                                    <div>
+                                        <strong style="font-size: 20px;">Extração Híbrida &amp; OCR</strong>
+                                        <div style="font-size: 17px; color: var(--ink-soft);">.txt UTF-8, .pdf PDFBox e OCR limitado às 5 primeiras páginas</div>
+                                    </div>
+                                    <span class="badge bg-emerald">3 testes</span>
+                                </div>
+                                <div class="card-sm" style="padding: 14px 18px; display: flex; align-items: center; justify-content: space-between; gap: 16px;">
+                                    <div>
+                                        <strong style="font-size: 20px;">IA Local, Fallback &amp; Sugestão</strong>
+                                        <div style="font-size: 17px; color: var(--ink-soft);">Classificação, PENDENTE_IA, reanálise, aceitar-sugestão + ctx</div>
+                                    </div>
+                                    <span class="badge bg-emerald">3 testes</span>
+                                </div>
+                            </div>
+                        </div>
                     </div>
 
                     <div class="card reveal d4" style="display: flex; flex-direction: column; justify-content: space-between;">
@@ -1391,7 +1433,7 @@
                             Archive — Catalogador Inteligente de Documentos com IA Local
                         </p>
                         <div class="card-sm" style="background: #fff; font-family: var(--font-mono); font-size: 17px; line-height: 1.7;">
-                            Ramon Dantas Policarpo &amp; João<br>
+                            Ramon Dantas Policarpo &amp; João Gabriel<br>
                             Desenvolvimento Back-End • CEUB<br>
                             Dúvidas?
                         </div>
@@ -1421,6 +1463,7 @@
                 this.slides = document.querySelectorAll('.slide');
                 this.currentSlide = 0;
                 this.stage = document.getElementById('deckStage');
+                this.controls = document.querySelector('.deck-controls');
                 this.counter = document.getElementById('slideCounter');
                 this.progressFill = document.getElementById('progressFill');
                 this.wheelLocked = false;
@@ -1459,6 +1502,9 @@
                     } else if (e.key === 'End') {
                         e.preventDefault();
                         this.showSlide(this.slides.length - 1);
+                    } else if (e.key === 'h' || e.key === 'H') {
+                        e.preventDefault();
+                        this.controls.classList.toggle('hidden');
                     }
                 });
             }
