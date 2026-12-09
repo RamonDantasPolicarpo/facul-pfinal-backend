@@ -82,4 +82,22 @@ public class DocumentoController {
         documentoService.excluir(usuarioId, id);
         return ResponseEntity.noContent().build();
     }
+
+    @PostMapping("/{id}/analisar")
+    @Operation(summary = "Reanalisar documento existente utilizando a IA local")
+    public ResponseEntity<DocumentoResponse> reanalisar(
+            Authentication authentication,
+            @PathVariable Long id) {
+        Long usuarioId = (Long) authentication.getPrincipal();
+        return ResponseEntity.ok(documentoService.reanalisar(usuarioId, id));
+    }
+
+    @PostMapping("/{id}/aceitar-sugestao")
+    @Operation(summary = "Criar/vincular a categoria sugerida pela IA ao documento")
+    public ResponseEntity<DocumentoResponse> aceitarSugestao(
+            Authentication authentication,
+            @PathVariable Long id) {
+        Long usuarioId = (Long) authentication.getPrincipal();
+        return ResponseEntity.ok(documentoService.aceitarSugestao(usuarioId, id));
+    }
 }

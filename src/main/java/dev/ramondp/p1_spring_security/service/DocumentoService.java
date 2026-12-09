@@ -12,7 +12,11 @@ import dev.ramondp.p1_spring_security.repository.CategoriaRepository;
 import dev.ramondp.p1_spring_security.repository.DocumentoRepository;
 import dev.ramondp.p1_spring_security.repository.UserRepository;
 import dev.ramondp.p1_spring_security.service.extracao.ExtratorTextoDocumento;
+import dev.ramondp.p1_spring_security.service.ia.AnalisadorDocumentoIA;
+import dev.ramondp.p1_spring_security.service.ia.ResultadoAnaliseIA;
 import jakarta.persistence.criteria.Predicate;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
@@ -27,20 +31,25 @@ import java.util.stream.Collectors;
 @Service
 public class DocumentoService {
 
+    private static final Logger log = LoggerFactory.getLogger(DocumentoService.class);
+
     private final DocumentoRepository documentoRepository;
     private final CategoriaRepository categoriaRepository;
     private final UserRepository userRepository;
     private final ExtratorTextoDocumento extratorTextoDocumento;
+    private final AnalisadorDocumentoIA analisadorDocumentoIA;
 
     public DocumentoService(
             DocumentoRepository documentoRepository,
             CategoriaRepository categoriaRepository,
             UserRepository userRepository,
-            ExtratorTextoDocumento extratorTextoDocumento) {
+            ExtratorTextoDocumento extratorTextoDocumento,
+            AnalisadorDocumentoIA analisadorDocumentoIA) {
         this.documentoRepository = documentoRepository;
         this.categoriaRepository = categoriaRepository;
         this.userRepository = userRepository;
         this.extratorTextoDocumento = extratorTextoDocumento;
+        this.analisadorDocumentoIA = analisadorDocumentoIA;
     }
 
     @Transactional
@@ -60,15 +69,22 @@ public class DocumentoService {
         User usuario = userRepository.findById(usuarioId)
                 .orElseThrow(() -> new ResourceNotFoundException("Usuário não encontrado"));
 
+        boolean categoriaManualInformada = categoriaId != null;
         Categoria categoria = resolverCategoria(usuarioId, categoriaId);
         String conteudoLimpo;
         String tipoEntrada;
         String nomeArquivoOriginal = null;
+        String orientacao = null;
 
         if (temArquivo) {
             conteudoLimpo = extratorTextoDocumento.extrair(arquivo);
             nomeArquivoOriginal = arquivo.getOriginalFilename();
-            tipoEntrada = temTexto ? "ARQUIVO_COM_ORIENTACAO" : "ARQUIVO";
+            if (temTexto) {
+                orientacao = texto.trim();
+                tipoEntrada = "ARQUIVO_COM_ORIENTACAO";
+            } else {
+                tipoEntrada = "ARQUIVO";
+            }
         } else {
             conteudoLimpo = texto.trim();
             tipoEntrada = "TEXTO";
@@ -81,8 +97,50 @@ public class DocumentoService {
         doc.setNomeArquivoOriginal(nomeArquivoOriginal);
         doc.setTipoEntrada(tipoEntrada);
         doc.setConteudoExtraido(conteudoLimpo);
-        doc.setResumo(gerarResumoProvisorio(conteudoLimpo));
-        doc.setStatusAnalise(StatusAnalise.PENDENTE_IA);
+
+        aplicarAnaliseIA(doc, usuarioId, orientacao, categoriaManualInformada);
+
+        return DocumentoResponse.from(documentoRepository.save(doc));
+    }
+
+    @Transactional
+    public DocumentoResponse reanalisar(Long usuarioId, Long id) {
+        Documento doc = buscarEntidadeDoUsuario(usuarioId, id);
+        aplicarAnaliseIA(doc, usuarioId, null, false);
+        return DocumentoResponse.from(documentoRepository.save(doc));
+    }
+
+    @Transactional
+    public DocumentoResponse aceitarSugestao(Long usuarioId, Long id) {
+        Documento doc = buscarEntidadeDoUsuario(usuarioId, id);
+        String sugerida = doc.getCategoriaSugerida();
+        if (sugerida == null || sugerida.isBlank()) {
+            throw new BadRequestException("Este documento não possui categoria sugerida");
+        }
+
+        String nomeSugerido = sugerida.trim();
+        if (nomeSugerido.length() > 100) {
+            nomeSugerido = nomeSugerido.substring(0, 100);
+        }
+
+        final String nomeFinal = nomeSugerido;
+        List<Categoria> disponiveis = categoriaRepository
+                .findAllByPadraoTrueOrUsuarioIdOrderByPadraoDescNomeAsc(usuarioId);
+
+        Categoria categoria = disponiveis.stream()
+                .filter(c -> c.getNome().equalsIgnoreCase(nomeFinal))
+                .findFirst()
+                .orElseGet(() -> {
+                    Categoria nova = new Categoria();
+                    nova.setNome(nomeFinal);
+                    nova.setPadrao(false);
+                    nova.setUsuario(doc.getUsuario());
+                    return categoriaRepository.save(nova);
+                });
+
+        doc.setCategoria(categoria);
+        doc.setCategoriaSugerida(null);
+        doc.setStatusAnalise(StatusAnalise.REVISADO);
 
         return DocumentoResponse.from(documentoRepository.save(doc));
     }
@@ -142,6 +200,62 @@ public class DocumentoService {
     public void excluir(Long usuarioId, Long id) {
         Documento doc = buscarEntidadeDoUsuario(usuarioId, id);
         documentoRepository.delete(doc);
+    }
+
+    private void aplicarAnaliseIA(
+            Documento doc,
+            Long usuarioId,
+            String orientacao,
+            boolean manterCategoriaManual) {
+        List<Categoria> disponiveis = categoriaRepository
+                .findAllByPadraoTrueOrUsuarioIdOrderByPadraoDescNomeAsc(usuarioId);
+        List<String> nomesDisponiveis = disponiveis.stream().map(Categoria::getNome).toList();
+
+        try {
+            ResultadoAnaliseIA resultado = analisadorDocumentoIA.analisar(
+                    doc.getConteudoExtraido(), orientacao, nomesDisponiveis);
+
+            String resumoIA = (resultado.resumo() != null && !resultado.resumo().isBlank())
+                    ? resultado.resumo().trim()
+                    : gerarResumoProvisorio(doc.getConteudoExtraido());
+            doc.setResumo(resumoIA);
+            doc.setTags(normalizarTags(resultado.tags()));
+
+            if (!manterCategoriaManual) {
+                Categoria categoriaEscolhida = disponiveis.stream()
+                        .filter(c -> resultado.categoriaEscolhida() != null
+                                && c.getNome().equalsIgnoreCase(resultado.categoriaEscolhida().trim()))
+                        .findFirst()
+                        .orElseGet(() -> buscarCategoriaOutros(disponiveis));
+
+                doc.setCategoria(categoriaEscolhida);
+
+                String sugerida = resultado.categoriaSugerida();
+                boolean sugeriuNova = sugerida != null && !sugerida.isBlank()
+                        && disponiveis.stream().noneMatch(c -> c.getNome().equalsIgnoreCase(sugerida.trim()))
+                        && "Outros".equalsIgnoreCase(categoriaEscolhida.getNome());
+                doc.setCategoriaSugerida(sugeriuNova ? sugerida.trim() : null);
+            } else {
+                doc.setCategoriaSugerida(null);
+            }
+
+            doc.setStatusAnalise(StatusAnalise.ANALISADO);
+        } catch (Exception ex) {
+            log.warn("Falha ao analisar documento com IA local, aplicando fallback PENDENTE_IA: {}", ex.getMessage());
+            if (!manterCategoriaManual) {
+                doc.setCategoria(buscarCategoriaOutros(disponiveis));
+            }
+            doc.setResumo(gerarResumoProvisorio(doc.getConteudoExtraido()));
+            doc.setCategoriaSugerida(null);
+            doc.setStatusAnalise(StatusAnalise.PENDENTE_IA);
+        }
+    }
+
+    private Categoria buscarCategoriaOutros(List<Categoria> disponiveis) {
+        return disponiveis.stream()
+                .filter(c -> "Outros".equalsIgnoreCase(c.getNome()))
+                .findFirst()
+                .orElseThrow(() -> new ResourceNotFoundException("Categoria padrão 'Outros' não encontrada"));
     }
 
     private Documento buscarEntidadeDoUsuario(Long usuarioId, Long id) {
