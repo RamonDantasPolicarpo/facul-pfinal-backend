@@ -1,0 +1,1598 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Archive — Arquitetura &amp; Funcionamento Back-End</title>
+
+    <!-- Google Fonts: Bricolage Grotesque (Display), Plus Jakarta Sans (Body), JetBrains Mono (Code) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        /* ===========================================
+           CSS CUSTOM PROPERTIES (THEME)
+           Clean Vector Cartoon / Blueprint Studio
+           =========================================== */
+        :root {
+            --stage-bg: #141b24;
+            --slide-bg: #f7f5ef;
+            --card-bg: #ffffff;
+            --ink: #182230;
+            --ink-soft: #4b5563;
+            --ink-muted: #6b7280;
+
+            --blue: #2563eb;
+            --blue-soft: #dbeafe;
+            --emerald: #10b981;
+            --emerald-soft: #d1fae5;
+            --amber: #f59e0b;
+            --amber-soft: #fef3c7;
+            --coral: #ef4444;
+            --coral-soft: #fee2e2;
+            --indigo: #4f46e5;
+            --indigo-soft: #e0e7ff;
+            --cyan: #06b6d4;
+            --cyan-soft: #cffafe;
+
+            --font-display: 'Bricolage Grotesque', sans-serif;
+            --font-body: 'Plus Jakarta Sans', sans-serif;
+            --font-mono: 'JetBrains Mono', monospace;
+
+            --stroke: 3px solid var(--ink);
+            --shadow-cartoon: 6px 6px 0px var(--ink);
+            --shadow-cartoon-sm: 4px 4px 0px var(--ink);
+            --radius-lg: 24px;
+            --radius-md: 16px;
+
+            --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+            --ease-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        /* ===========================================
+           BASE RESET
+           =========================================== */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        /* ===========================================
+           FIXED 16:9 STAGE: MANDATORY BASE STYLES
+           (viewport-base.css)
+           =========================================== */
+        html,
+        body {
+            width: 100%;
+            height: 100%;
+            margin: 0;
+            overflow: hidden;
+            background: var(--stage-bg, #000);
+            font-family: var(--font-body);
+            color: var(--ink);
+        }
+
+        .deck-viewport {
+            position: fixed;
+            inset: 0;
+            overflow: hidden;
+            background: var(--stage-bg, #000);
+        }
+
+        .deck-stage {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 1920px;
+            height: 1080px;
+            overflow: hidden;
+            transform-origin: 0 0;
+            background: var(--slide-bg, #fff);
+        }
+
+        .slide {
+            position: absolute;
+            inset: 0;
+            width: 1920px;
+            height: 1080px;
+            overflow: hidden;
+            display: block;
+            visibility: hidden;
+            opacity: 0;
+            pointer-events: none;
+            background: var(--slide-bg, #fff);
+            background-image: radial-gradient(rgba(24, 34, 48, 0.09) 1.5px, transparent 1.5px);
+            background-size: 28px 28px;
+            padding: 54px 80px 92px;
+            transition: opacity 0.45s var(--ease-out-expo), visibility 0.45s;
+        }
+
+        .slide.active,
+        .slide.visible {
+            visibility: visible;
+            opacity: 1;
+            pointer-events: auto;
+            z-index: 1;
+        }
+
+        img,
+        video,
+        canvas,
+        svg {
+            max-width: 100%;
+            max-height: 100%;
+        }
+
+        .deck-controls {
+            position: fixed;
+            left: 50%;
+            bottom: 14px;
+            transform: translateX(-50%);
+            z-index: 1000;
+        }
+
+        @media print {
+            html,
+            body {
+                width: 1920px;
+                height: auto;
+                overflow: visible;
+                background: #fff;
+            }
+            .deck-viewport {
+                position: static;
+                overflow: visible;
+                background: #fff;
+            }
+            .deck-stage {
+                position: static;
+                width: auto;
+                height: auto;
+                transform: none !important;
+                background: none;
+            }
+            .slide {
+                position: relative;
+                display: block !important;
+                visibility: visible !important;
+                opacity: 1 !important;
+                pointer-events: auto !important;
+                width: 1920px;
+                height: 1080px;
+                break-after: page;
+                page-break-after: always;
+            }
+            .slide:last-child {
+                break-after: auto;
+                page-break-after: auto;
+            }
+            .deck-controls,
+            .edit-hotzone,
+            .edit-toggle {
+                display: none !important;
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *,
+            *::before,
+            *::after {
+                animation-duration: 0.01ms !important;
+                transition-duration: 0.2s !important;
+            }
+        }
+
+        /* ===========================================
+           ANIMATIONS & REVEAL SYSTEM
+           =========================================== */
+        .reveal {
+            opacity: 0;
+            transform: translateY(24px);
+            transition: opacity 0.55s var(--ease-out-expo), transform 0.55s var(--ease-out-expo);
+        }
+
+        .slide.visible .reveal {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .d1 { transition-delay: 0.06s; }
+        .d2 { transition-delay: 0.14s; }
+        .d3 { transition-delay: 0.22s; }
+        .d4 { transition-delay: 0.30s; }
+        .d5 { transition-delay: 0.38s; }
+        .d6 { transition-delay: 0.46s; }
+
+        @keyframes floatSlow {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-9px); }
+        }
+
+        @keyframes dashFlow {
+            to { stroke-dashoffset: -48; }
+        }
+
+        @keyframes pulseDot {
+            0%, 100% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.28); opacity: 0.7; }
+        }
+
+        @keyframes packetMoveX {
+            0% { transform: translateX(0px); opacity: 0; }
+            15% { opacity: 1; }
+            85% { opacity: 1; }
+            100% { transform: translateX(130px); opacity: 0; }
+        }
+
+        .float-slow {
+            animation: floatSlow 3.8s ease-in-out infinite;
+        }
+
+        .flow-line {
+            stroke-dasharray: 10 8;
+            animation: dashFlow 1.3s linear infinite;
+        }
+
+        .pulse-dot {
+            transform-box: fill-box;
+            transform-origin: center;
+            animation: pulseDot 2s ease-in-out infinite;
+        }
+
+        .packet-x {
+            animation: packetMoveX 2.4s ease-in-out infinite;
+        }
+
+        /* ===========================================
+           SHARED LAYOUT & CARTOON-BLUEPRINT COMPONENTS
+           =========================================== */
+        .slide-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 28px;
+        }
+
+        .kicker {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 18px;
+            border: var(--stroke);
+            border-radius: 999px;
+            background: var(--card-bg);
+            box-shadow: var(--shadow-cartoon-sm);
+            font-family: var(--font-mono);
+            font-size: 18px;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+        }
+
+        .kicker-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            border: 2px solid var(--ink);
+            background: var(--amber);
+        }
+
+        .slide-num-badge {
+            font-family: var(--font-mono);
+            font-size: 18px;
+            font-weight: 700;
+            padding: 8px 16px;
+            border: var(--stroke);
+            border-radius: 12px;
+            background: var(--ink);
+            color: #fff;
+        }
+
+        h1 {
+            font-family: var(--font-display);
+            font-size: 86px;
+            line-height: 1.02;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            color: var(--ink);
+        }
+
+        h2 {
+            font-family: var(--font-display);
+            font-size: 52px;
+            line-height: 1.08;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            color: var(--ink);
+            margin-bottom: 12px;
+        }
+
+        h3 {
+            font-family: var(--font-display);
+            font-size: 28px;
+            line-height: 1.2;
+            font-weight: 700;
+            color: var(--ink);
+        }
+
+        .subtitle {
+            font-size: 24px;
+            line-height: 1.45;
+            color: var(--ink-soft);
+            font-weight: 500;
+        }
+
+        .card {
+            background: var(--card-bg);
+            border: var(--stroke);
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-cartoon);
+            padding: 28px 32px;
+        }
+
+        .card-sm {
+            background: var(--card-bg);
+            border: var(--stroke);
+            border-radius: var(--radius-md);
+            box-shadow: var(--shadow-cartoon-sm);
+            padding: 20px 24px;
+        }
+
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 14px;
+            border: 2.5px solid var(--ink);
+            border-radius: 999px;
+            font-family: var(--font-mono);
+            font-size: 16px;
+            font-weight: 700;
+            background: var(--blue-soft);
+        }
+
+        .bg-blue { background: var(--blue-soft); }
+        .bg-emerald { background: var(--emerald-soft); }
+        .bg-amber { background: var(--amber-soft); }
+        .bg-coral { background: var(--coral-soft); }
+        .bg-indigo { background: var(--indigo-soft); }
+        .bg-cyan { background: var(--cyan-soft); }
+
+        .mono {
+            font-family: var(--font-mono);
+        }
+
+        .grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 36px;
+        }
+
+        .grid-3 {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 28px;
+        }
+
+        .pill-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        .tech-pill {
+            padding: 10px 18px;
+            border: var(--stroke);
+            border-radius: 14px;
+            background: var(--card-bg);
+            box-shadow: var(--shadow-cartoon-sm);
+            font-family: var(--font-mono);
+            font-size: 18px;
+            font-weight: 700;
+        }
+
+        .bullet-list {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .bullet-list li {
+            display: flex;
+            align-items: flex-start;
+            gap: 14px;
+            font-size: 21px;
+            line-height: 1.42;
+            color: var(--ink-soft);
+        }
+
+        .bullet-icon {
+            flex-shrink: 0;
+            width: 30px;
+            height: 30px;
+            margin-top: 2px;
+            border-radius: 9px;
+            border: 2.5px solid var(--ink);
+            display: grid;
+            place-items: center;
+            font-family: var(--font-mono);
+            font-size: 15px;
+            font-weight: 700;
+            color: var(--ink);
+            background: var(--amber-soft);
+        }
+
+        .code-box {
+            background: #182230;
+            color: #e5e7eb;
+            border: var(--stroke);
+            border-radius: 16px;
+            padding: 20px 24px;
+            font-family: var(--font-mono);
+            font-size: 17px;
+            line-height: 1.55;
+            box-shadow: var(--shadow-cartoon-sm);
+        }
+
+        .code-key { color: #93c5fd; }
+        .code-str { color: #6ee7b7; }
+        .code-num { color: #fcd34d; }
+        .code-com { color: #9ca3af; }
+
+        /* ===========================================
+           SLIDE-SPECIFIC LAYOUTS
+           =========================================== */
+        .hero-grid {
+            display: grid;
+            grid-template-columns: 1.15fr 0.85fr;
+            gap: 48px;
+            align-items: center;
+            height: 820px;
+        }
+
+        .hero-highlight {
+            display: inline-block;
+            background: var(--amber);
+            padding: 2px 16px;
+            border: var(--stroke);
+            border-radius: 16px;
+            box-shadow: var(--shadow-cartoon-sm);
+            transform: rotate(-1deg);
+        }
+
+        .author-bar {
+            margin-top: 28px;
+            display: inline-flex;
+            align-items: center;
+            gap: 16px;
+            padding: 14px 24px;
+            background: var(--card-bg);
+            border: var(--stroke);
+            border-radius: 16px;
+            box-shadow: var(--shadow-cartoon-sm);
+            font-size: 20px;
+            font-weight: 600;
+        }
+
+        .diagram-frame {
+            background: var(--card-bg);
+            border: var(--stroke);
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-cartoon);
+            padding: 22px;
+        }
+
+        .step-card {
+            position: relative;
+            background: var(--card-bg);
+            border: var(--stroke);
+            border-radius: 20px;
+            box-shadow: var(--shadow-cartoon-sm);
+            padding: 22px 24px;
+        }
+
+        .step-num {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 38px;
+            height: 38px;
+            border-radius: 12px;
+            border: 2.5px solid var(--ink);
+            font-family: var(--font-mono);
+            font-size: 18px;
+            font-weight: 700;
+            margin-bottom: 10px;
+        }
+
+        .table-card {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 19px;
+        }
+
+        .table-card th,
+        .table-card td {
+            text-align: left;
+            padding: 12px 16px;
+            border-bottom: 2px solid #e5e7eb;
+        }
+
+        .table-card th {
+            font-family: var(--font-mono);
+            font-size: 16px;
+            text-transform: uppercase;
+            color: var(--ink);
+            background: var(--blue-soft);
+            border-bottom: var(--stroke);
+        }
+
+        .summary-step {
+            display: flex;
+            align-items: center;
+            gap: 18px;
+            padding: 18px 22px;
+            background: var(--card-bg);
+            border: var(--stroke);
+            border-radius: 18px;
+            box-shadow: var(--shadow-cartoon-sm);
+            font-size: 21px;
+            font-weight: 600;
+        }
+
+        /* ===========================================
+           CONTROLS & INLINE EDITOR CHROME
+           =========================================== */
+        .deck-controls {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            padding: 10px 18px;
+            background: rgba(255, 255, 255, 0.96);
+            border: 3px solid var(--ink);
+            border-radius: 999px;
+            box-shadow: 4px 4px 0px var(--ink);
+        }
+
+        .ctrl-btn {
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            border: 2.5px solid var(--ink);
+            background: var(--amber-soft);
+            color: var(--ink);
+            font-family: var(--font-mono);
+            font-size: 18px;
+            font-weight: 700;
+            cursor: pointer;
+            display: grid;
+            place-items: center;
+            transition: transform 0.15s ease, background 0.15s ease;
+        }
+
+        .ctrl-btn:hover {
+            transform: translateY(-2px);
+            background: var(--amber);
+        }
+
+        .progress-track {
+            width: 220px;
+            height: 12px;
+            border-radius: 999px;
+            border: 2.5px solid var(--ink);
+            background: #e5e7eb;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            width: 10%;
+            background: var(--blue);
+            transition: width 0.35s var(--ease-out-expo);
+        }
+
+        #slideCounter {
+            font-family: var(--font-mono);
+            font-size: 16px;
+            font-weight: 700;
+            min-width: 66px;
+            text-align: center;
+        }
+
+        .edit-hotzone {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 140px;
+            height: 70px;
+            z-index: 1001;
+        }
+
+        .edit-toggle {
+            position: fixed;
+            top: 18px;
+            left: 18px;
+            z-index: 1002;
+            padding: 8px 16px;
+            border: 2.5px solid var(--ink);
+            border-radius: 999px;
+            background: var(--card-bg);
+            box-shadow: 3px 3px 0px var(--ink);
+            font-family: var(--font-mono);
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s ease;
+        }
+
+        .edit-toggle.show,
+        .edit-toggle.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .edit-toggle.active {
+            background: var(--emerald-soft);
+        }
+
+        [contenteditable="true"] {
+            outline: 2px dashed var(--blue);
+            outline-offset: 4px;
+            border-radius: 6px;
+        }
+    </style>
+</head>
+<body>
+    <div class="edit-hotzone"></div>
+    <button class="edit-toggle" id="editToggle" title="Editar textos (E)">✏️ Editar</button>
+
+    <div class="deck-viewport">
+        <main class="deck-stage" id="deckStage">
+
+            <!-- =====================================================
+                 SLIDE 1: CAPA / HERO
+                 ===================================================== -->
+            <section class="slide active visible">
+                <div class="slide-header reveal d1">
+                    <span class="kicker"><span class="kicker-dot"></span>Projeto Final • Desenvolvimento Back-End (CEUB)</span>
+                    <span class="slide-num-badge">ARCHIVE v1.0</span>
+                </div>
+
+                <div class="hero-grid">
+                    <div>
+                        <h1 class="reveal d2">
+                            <span class="hero-highlight">Archive</span><br>
+                            Catalogador Inteligente de Documentos
+                        </h1>
+                        <p class="subtitle reveal d3" style="margin-top: 26px; max-width: 900px;">
+                            API REST em <strong>Java 21 + Spring Boot 4</strong> com extração híbrida (PDFBox + Tesseract OCR), autenticação <strong>JWT Stateless</strong> e análise semântica com <strong>IA 100% local (Ollama)</strong> em containers Docker.
+                        </p>
+
+                        <div class="pill-row reveal d4" style="margin-top: 32px;">
+                            <span class="tech-pill bg-blue">Java 21 + Spring Boot 4</span>
+                            <span class="tech-pill bg-emerald">PostgreSQL 16 + Flyway</span>
+                            <span class="tech-pill bg-amber">Ollama Local</span>
+                            <span class="tech-pill bg-cyan">PDFBox + Tesseract OCR</span>
+                            <span class="tech-pill bg-indigo">JWT Stateless</span>
+                        </div>
+
+                        <div class="author-bar reveal d5">
+                            <span>👥 <strong>Dupla:</strong> Ramon Dantas Policarpo &amp; João</span>
+                            <span class="badge bg-amber">Prof. Daniel Lim-Apo</span>
+                        </div>
+                    </div>
+
+                    <div class="diagram-frame reveal d4 float-slow" style="padding: 28px; background: var(--indigo-soft);">
+                        <svg viewBox="0 0 560 520" xmlns="http://www.w3.org/2000/svg">
+                            <!-- Entradas (PDF / IMG / TXT) -->
+                            <g transform="translate(26, 30)">
+                                <rect x="0" y="0" width="136" height="90" rx="16" fill="#fee2e2" stroke="#182230" stroke-width="3.5"/>
+                                <text x="68" y="42" text-anchor="middle" font-family="JetBrains Mono" font-weight="700" font-size="22" fill="#182230">.PDF</text>
+                                <text x="68" y="68" text-anchor="middle" font-family="Plus Jakarta Sans" font-weight="600" font-size="14" fill="#4b5563">Texto ou Scan</text>
+
+                                <rect x="186" y="0" width="136" height="90" rx="16" fill="#cffafe" stroke="#182230" stroke-width="3.5"/>
+                                <text x="254" y="42" text-anchor="middle" font-family="JetBrains Mono" font-weight="700" font-size="22" fill="#182230">.PNG/.JPG</text>
+                                <text x="254" y="68" text-anchor="middle" font-family="Plus Jakarta Sans" font-weight="600" font-size="14" fill="#4b5563">Tesseract OCR</text>
+
+                                <rect x="372" y="0" width="136" height="90" rx="16" fill="#fef3c7" stroke="#182230" stroke-width="3.5"/>
+                                <text x="440" y="42" text-anchor="middle" font-family="JetBrains Mono" font-weight="700" font-size="22" fill="#182230">TEXTO</text>
+                                <text x="440" y="68" text-anchor="middle" font-family="Plus Jakarta Sans" font-weight="600" font-size="14" fill="#4b5563">.txt ou Colado</text>
+                            </g>
+
+                            <!-- Setas animadas descendo para o Núcleo -->
+                            <path d="M 94 125 L 94 165 L 280 165 L 280 198" fill="none" stroke="#182230" stroke-width="3.5" class="flow-line"/>
+                            <path d="M 280 125 L 280 198" fill="none" stroke="#182230" stroke-width="3.5" class="flow-line"/>
+                            <path d="M 466 125 L 466 165 L 280 165 L 280 198" fill="none" stroke="#182230" stroke-width="3.5" class="flow-line"/>
+
+                            <!-- Motor Archive (Caixa Central) -->
+                            <g transform="translate(80, 200)">
+                                <rect x="6" y="6" width="400" height="145" rx="22" fill="#182230"/>
+                                <rect x="0" y="0" width="400" height="145" rx="22" fill="#ffffff" stroke="#182230" stroke-width="4"/>
+                                <rect x="0" y="0" width="400" height="44" rx="20" fill="#2563eb" stroke="#182230" stroke-width="4"/>
+                                <text x="200" y="29" text-anchor="middle" font-family="Bricolage Grotesque" font-weight="800" font-size="20" fill="#ffffff">ARCHIVE CORE (DOCKER)</text>
+                                <circle cx="34" cy="22" r="7" fill="#10b981" stroke="#182230" stroke-width="2" class="pulse-dot"/>
+
+                                <text x="200" y="82" text-anchor="middle" font-family="Plus Jakarta Sans" font-weight="700" font-size="18" fill="#182230">1. Extrai Texto  →  2. Analisa no Ollama</text>
+                                <text x="200" y="114" text-anchor="middle" font-family="JetBrains Mono" font-weight="700" font-size="15" fill="#4b5563">Fallback automático: PENDENTE_IA</text>
+                            </g>
+
+                            <!-- Setas para Saída -->
+                            <path d="M 280 350 L 280 398" fill="none" stroke="#182230" stroke-width="3.5" class="flow-line"/>
+
+                            <!-- Metadados Gerados -->
+                            <g transform="translate(26, 400)">
+                                <rect x="0" y="0" width="156" height="88" rx="16" fill="#d1fae5" stroke="#182230" stroke-width="3.5"/>
+                                <text x="78" y="38" text-anchor="middle" font-family="Bricolage Grotesque" font-weight="800" font-size="19" fill="#182230">Resumo</text>
+                                <text x="78" y="64" text-anchor="middle" font-family="JetBrains Mono" font-size="13" fill="#182230">2–3 frases PT-BR</text>
+
+                                <rect x="176" y="0" width="156" height="88" rx="16" fill="#dbeafe" stroke="#182230" stroke-width="3.5"/>
+                                <text x="254" y="38" text-anchor="middle" font-family="Bricolage Grotesque" font-weight="800" font-size="19" fill="#182230">Categoria</text>
+                                <text x="254" y="64" text-anchor="middle" font-family="JetBrains Mono" font-size="13" fill="#182230">ou Sugerida</text>
+
+                                <rect x="352" y="0" width="156" height="88" rx="16" fill="#fef3c7" stroke="#182230" stroke-width="3.5"/>
+                                <text x="430" y="38" text-anchor="middle" font-family="Bricolage Grotesque" font-weight="800" font-size="19" fill="#182230">Tags</text>
+                                <text x="430" y="64" text-anchor="middle" font-family="JetBrains Mono" font-size="13" fill="#182230">Busca &amp; Filtros</text>
+                            </g>
+                        </svg>
+                    </div>
+                </div>
+            </section>
+
+            <!-- =====================================================
+                 SLIDE 2: PROBLEMA E SOLUÇÃO
+                 ===================================================== -->
+            <section class="slide">
+                <div class="slide-header reveal d1">
+                    <span class="kicker"><span class="kicker-dot" style="background: var(--coral);"></span>01 • Contexto &amp; Motivação</span>
+                    <span class="slide-num-badge">02 / 10</span>
+                </div>
+
+                <h2 class="reveal d2">Por que o Archive existe?</h2>
+                <p class="subtitle reveal d2" style="margin-bottom: 34px;">Automatizar catalogação e busca de documentos pessoais/operacionais sem abrir mão de privacidade.</p>
+
+                <div class="grid-2" style="height: 690px; align-items: stretch;">
+                    <div class="card reveal d3" style="background: #fff8f8; display: flex; flex-direction: column; justify-content: space-between;">
+                        <div>
+                            <span class="badge bg-coral" style="margin-bottom: 18px;">O PROBLEMA</span>
+                            <h3 style="font-size: 34px; margin-bottom: 22px;">Documentos soltos e trabalho manual</h3>
+                            <ul class="bullet-list">
+                                <li><span class="bullet-icon" style="background: var(--coral-soft);">1</span><span>Comprovantes, contratos, notas e PDFs escaneados ficam espalhados sem padrão.</span></li>
+                                <li><span class="bullet-icon" style="background: var(--coral-soft);">2</span><span>Ler, resumir, escolher categoria e criar tags manualmente consome tempo.</span></li>
+                                <li><span class="bullet-icon" style="background: var(--coral-soft);">3</span><span>APIs de IA na nuvem expõem dados sensíveis e dependem de internet/custo de chave.</span></li>
+                                <li><span class="bullet-icon" style="background: var(--coral-soft);">4</span><span>PDFs escaneados ou fotos não têm texto selecionável para busca simples.</span></li>
+                            </ul>
+                        </div>
+                        <div class="card-sm bg-coral" style="font-weight: 700; font-size: 19px;">
+                            Resultado: perda de tempo para encontrar informações e risco de dependência externa.
+                        </div>
+                    </div>
+
+                    <div class="card reveal d4" style="background: #f4fdf9; display: flex; flex-direction: column; justify-content: space-between;">
+                        <div>
+                            <span class="badge bg-emerald" style="margin-bottom: 18px;">A SOLUÇÃO ARCHIVE</span>
+                            <h3 style="font-size: 34px; margin-bottom: 22px;">Pipeline local, resiliente e isolado</h3>
+                            <ul class="bullet-list">
+                                <li><span class="bullet-icon" style="background: var(--emerald-soft);">✓</span><span><strong>Entrada única:</strong> recebe texto colado, <code>.txt</code>, <code>.pdf</code> ou imagem (<code>.png/.jpg</code>) até 25 MB.</span></li>
+                                <li><span class="bullet-icon" style="background: var(--emerald-soft);">✓</span><span><strong>Extração híbrida:</strong> PDFBox lê texto nativo; Tesseract OCR lê imagens e scans (até 5 págs).</span></li>
+                                <li><span class="bullet-icon" style="background: var(--emerald-soft);">✓</span><span><strong>IA 100% Local:</strong> container Ollama gera resumo, tags e classifica ou sugere categoria.</span></li>
+                                <li><span class="bullet-icon" style="background: var(--emerald-soft);">✓</span><span><strong>Zero perda de dados:</strong> se a IA cair, salva em <code>PENDENTE_IA</code> para reanálise futura.</span></li>
+                            </ul>
+                        </div>
+                        <div class="card-sm bg-emerald" style="font-weight: 700; font-size: 19px;">
+                            Resultado: catálogo pesquisável, privado, rápido e com isolamento estrito por Usuário.
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- =====================================================
+                 SLIDE 3: ARQUITETURA CONTAINERIZADA (DOCKER COMPOSE)
+                 ===================================================== -->
+            <section class="slide">
+                <div class="slide-header reveal d1">
+                    <span class="kicker"><span class="kicker-dot" style="background: var(--blue);"></span>02 • Infraestrutura Containerizada</span>
+                    <span class="slide-num-badge">03 / 10</span>
+                </div>
+
+                <h2 class="reveal d2">3 Containers Isolados no <span class="mono" style="font-size: 46px;">docker-compose.yml</span></h2>
+                <p class="subtitle reveal d2" style="margin-bottom: 24px;">Cada serviço roda em seu próprio container com rede interna compartilhada e volumes persistentes.</p>
+
+                <div class="diagram-frame reveal d3" style="padding: 20px 28px; height: 675px;">
+                    <svg viewBox="0 0 1700 610" xmlns="http://www.w3.org/2000/svg">
+                        <!-- Cliente / Swagger / Postman -->
+                        <g transform="translate(20, 175)">
+                            <rect x="6" y="6" width="250" height="250" rx="22" fill="#182230"/>
+                            <rect x="0" y="0" width="250" height="250" rx="22" fill="#fef3c7" stroke="#182230" stroke-width="4"/>
+                            <text x="125" y="48" text-anchor="middle" font-family="Bricolage Grotesque" font-weight="800" font-size="24" fill="#182230">Cliente HTTP</text>
+                            <rect x="24" y="72" width="202" height="44" rx="12" fill="#ffffff" stroke="#182230" stroke-width="3"/>
+                            <text x="125" y="100" text-anchor="middle" font-family="JetBrains Mono" font-weight="700" font-size="17" fill="#182230">Swagger UI</text>
+                            <rect x="24" y="128" width="202" height="44" rx="12" fill="#ffffff" stroke="#182230" stroke-width="3"/>
+                            <text x="125" y="156" text-anchor="middle" font-family="JetBrains Mono" font-weight="700" font-size="17" fill="#182230">Postman / Front</text>
+                            <text x="125" y="216" text-anchor="middle" font-family="JetBrains Mono" font-weight="700" font-size="16" fill="#4b5563">Bearer JWT :8080</text>
+                        </g>
+
+                        <!-- Seta Cliente -> API -->
+                        <path d="M 275 300 L 420 300" fill="none" stroke="#182230" stroke-width="4.5" class="flow-line"/>
+                        <circle cx="290" cy="300" r="8" fill="#2563eb" stroke="#182230" stroke-width="2.5" class="packet-x"/>
+                        <rect x="300" y="254" width="110" height="32" rx="8" fill="#ffffff" stroke="#182230" stroke-width="2.5"/>
+                        <text x="355" y="275" text-anchor="middle" font-family="JetBrains Mono" font-weight="700" font-size="14" fill="#182230">REST / JSON</text>
+
+                        <!-- Caixa Rede Docker -->
+                        <rect x="420" y="20" width="1255" height="570" rx="28" fill="#f8fafc" stroke="#182230" stroke-width="3.5" stroke-dasharray="14 10"/>
+                        <rect x="452" y="4" width="330" height="36" rx="10" fill="#182230"/>
+                        <text x="617" y="28" text-anchor="middle" font-family="JetBrains Mono" font-weight="700" font-size="16" fill="#ffffff">DOCKER NETWORK (BRIDGE)</text>
+
+                        <!-- Container 1: archive-api -->
+                        <g transform="translate(465, 110)">
+                            <rect x="8" y="8" width="440" height="390" rx="24" fill="#182230"/>
+                            <rect x="0" y="0" width="440" height="390" rx="24" fill="#ffffff" stroke="#182230" stroke-width="4"/>
+                            <rect x="0" y="0" width="440" height="62" rx="22" fill="#2563eb" stroke="#182230" stroke-width="4"/>
+                            <circle cx="36" cy="31" r="9" fill="#10b981" stroke="#182230" stroke-width="2.5" class="pulse-dot"/>
+                            <text x="235" y="39" text-anchor="middle" font-family="JetBrains Mono" font-weight="700" font-size="22" fill="#ffffff">archive-api (:8080)</text>
+
+                            <rect x="26" y="84" width="388" height="58" rx="14" fill="#dbeafe" stroke="#182230" stroke-width="3"/>
+                            <text x="220" y="110" text-anchor="middle" font-family="Bricolage Grotesque" font-weight="800" font-size="20" fill="#182230">Spring Boot 4 + Java 21</text>
+                            <text x="220" y="132" text-anchor="middle" font-family="JetBrains Mono" font-size="14" fill="#182230">SecurityFilter • Controllers • Services</text>
+
+                            <rect x="26" y="158" width="388" height="58" rx="14" fill="#cffafe" stroke="#182230" stroke-width="3"/>
+                            <text x="220" y="184" text-anchor="middle" font-family="Bricolage Grotesque" font-weight="800" font-size="20" fill="#182230">Apache PDFBox 3.0.3</text>
+                            <text x="220" y="206" text-anchor="middle" font-family="JetBrains Mono" font-size="14" fill="#182230">Extração de texto + Render 150 DPI</text>
+
+                            <rect x="26" y="232" width="388" height="58" rx="14" fill="#e0e7ff" stroke="#182230" stroke-width="3"/>
+                            <text x="220" y="258" text-anchor="middle" font-family="Bricolage Grotesque" font-weight="800" font-size="20" fill="#182230">Tesseract OCR (CLI no Container)</text>
+                            <text x="220" y="280" text-anchor="middle" font-family="JetBrains Mono" font-size="14" fill="#182230">tesseract-ocr + tesseract-ocr-por</text>
+
+                            <rect x="26" y="306" width="388" height="58" rx="14" fill="#fef3c7" stroke="#182230" stroke-width="3"/>
+                            <text x="220" y="332" text-anchor="middle" font-family="Bricolage Grotesque" font-weight="800" font-size="20" fill="#182230">RestClient &amp; @RestControllerAdvice</text>
+                            <text x="220" y="354" text-anchor="middle" font-family="JetBrains Mono" font-size="14" fill="#182230">Timeout curto + Erros padronizados</text>
+                        </g>
+
+                        <!-- Setas da API para Postgres e Ollama -->
+                        <path d="M 910 215 L 1140 160" fill="none" stroke="#10b981" stroke-width="4.5" class="flow-line"/>
+                        <rect x="942" y="140" width="170" height="36" rx="10" fill="#d1fae5" stroke="#182230" stroke-width="2.5"/>
+                        <text x="1027" y="164" text-anchor="middle" font-family="JetBrains Mono" font-weight="700" font-size="14" fill="#182230">JDBC + Flyway</text>
+
+                        <path d="M 910 370 L 1140 420" fill="none" stroke="#f59e0b" stroke-width="4.5" class="flow-line"/>
+                        <rect x="935" y="408" width="185" height="36" rx="10" fill="#fef3c7" stroke="#182230" stroke-width="2.5"/>
+                        <text x="1027" y="432" text-anchor="middle" font-family="JetBrains Mono" font-weight="700" font-size="14" fill="#182230">POST /api/generate</text>
+
+                        <!-- Container 2: archive-postgres -->
+                        <g transform="translate(1145, 58)">
+                            <rect x="8" y="8" width="480" height="218" rx="22" fill="#182230"/>
+                            <rect x="0" y="0" width="480" height="218" rx="22" fill="#ffffff" stroke="#182230" stroke-width="4"/>
+                            <rect x="0" y="0" width="480" height="54" rx="20" fill="#10b981" stroke="#182230" stroke-width="4"/>
+                            <circle cx="34" cy="27" r="8" fill="#ffffff" stroke="#182230" stroke-width="2" class="pulse-dot"/>
+                            <text x="255" y="34" text-anchor="middle" font-family="JetBrains Mono" font-weight="700" font-size="20" fill="#182230">archive-postgres (:5432)</text>
+
+                            <text x="28" y="92" font-family="Plus Jakarta Sans" font-weight="700" font-size="19" fill="#182230">• PostgreSQL 16 Alpine + Healthcheck</text>
+                            <text x="28" y="126" font-family="Plus Jakarta Sans" font-weight="700" font-size="19" fill="#182230">• Migrations V1, V2, V3 (Flyway)</text>
+                            <text x="28" y="160" font-family="Plus Jakarta Sans" font-weight="700" font-size="19" fill="#182230">• Volume persistente: postgres_data</text>
+                            <text x="28" y="194" font-family="JetBrains Mono" font-weight="700" font-size="15" fill="#4b5563">Sem binários (ADR-0001): apenas texto + metadados</text>
+                        </g>
+
+                        <!-- Container 3: archive-ollama -->
+                        <g transform="translate(1145, 325)">
+                            <rect x="8" y="8" width="480" height="225" rx="22" fill="#182230"/>
+                            <rect x="0" y="0" width="480" height="225" rx="22" fill="#ffffff" stroke="#182230" stroke-width="4"/>
+                            <rect x="0" y="0" width="480" height="54" rx="20" fill="#f59e0b" stroke="#182230" stroke-width="4"/>
+                            <circle cx="34" cy="27" r="8" fill="#ffffff" stroke="#182230" stroke-width="2" class="pulse-dot"/>
+                            <text x="255" y="34" text-anchor="middle" font-family="JetBrains Mono" font-weight="700" font-size="20" fill="#182230">archive-ollama (:11434)</text>
+
+                            <text x="28" y="92" font-family="Plus Jakarta Sans" font-weight="700" font-size="19" fill="#182230">• IA 100% Local (sem GPU dedicada)</text>
+                            <text x="28" y="126" font-family="Plus Jakarta Sans" font-weight="700" font-size="19" fill="#182230">• Modelo configurável: qwen2.5:1.5b</text>
+                            <text x="28" y="160" font-family="Plus Jakarta Sans" font-weight="700" font-size="19" fill="#182230">• Volume persistente: ollama_data</text>
+                            <text x="28" y="194" font-family="JetBrains Mono" font-weight="700" font-size="15" fill="#4b5563">Se parar/cair → API continua em PENDENTE_IA</text>
+                        </g>
+                    </svg>
+                </div>
+            </section>
+
+            <!-- =====================================================
+                 SLIDE 4: AUTENTICAÇÃO JWT & TIPO DE SESSÃO
+                 ===================================================== -->
+            <section class="slide">
+                <div class="slide-header reveal d1">
+                    <span class="kicker"><span class="kicker-dot" style="background: var(--indigo);"></span>03 • Segurança &amp; Autenticação</span>
+                    <span class="slide-num-badge">04 / 10</span>
+                </div>
+
+                <h2 class="reveal d2">JWT Stateless <span style="color: var(--indigo);">(Sem Sessão no Servidor &amp; Sem Refresh Token)</span></h2>
+                <p class="subtitle reveal d2" style="margin-bottom: 24px;">Autenticação direta com Spring Security + HMAC256 e isolamento estrito por <code>usuario_id</code> em toda rota.</p>
+
+                <div class="grid-2" style="grid-template-columns: 1.25fr 0.75fr; gap: 32px; height: 680px;">
+                    <div class="diagram-frame reveal d3" style="padding: 24px;">
+                        <svg viewBox="0 0 980 610" xmlns="http://www.w3.org/2000/svg">
+                            <!-- Passo 1: Register & Login -->
+                            <g transform="translate(20, 20)">
+                                <rect x="4" y="4" width="420" height="125" rx="18" fill="#182230"/>
+                                <rect x="0" y="0" width="420" height="125" rx="18" fill="#dbeafe" stroke="#182230" stroke-width="3.5"/>
+                                <text x="24" y="38" font-family="JetBrains Mono" font-weight="700" font-size="18" fill="#182230">1. POST /auth/register &amp; /login</text>
+                                <text x="24" y="70" font-family="Plus Jakarta Sans" font-weight="600" font-size="17" fill="#182230">• Senha criptografada com BCrypt</text>
+                                <text x="24" y="98" font-family="Plus Jakarta Sans" font-weight="600" font-size="17" fill="#182230">• E-mail duplicado bloqueado (409 Conflict)</text>
+                            </g>
+
+                            <path d="M 445 82 L 535 82" fill="none" stroke="#182230" stroke-width="3.5" class="flow-line"/>
+
+                            <!-- Passo 2: TokenConfig -->
+                            <g transform="translate(540, 20)">
+                                <rect x="4" y="4" width="415" height="125" rx="18" fill="#182230"/>
+                                <rect x="0" y="0" width="415" height="125" rx="18" fill="#fef3c7" stroke="#182230" stroke-width="3.5"/>
+                                <text x="24" y="38" font-family="JetBrains Mono" font-weight="700" font-size="18" fill="#182230">2. TokenConfig (HMAC256)</text>
+                                <text x="24" y="70" font-family="JetBrains Mono" font-size="15" fill="#182230">sub: email | claim: userId</text>
+                                <text x="24" y="98" font-family="JetBrains Mono" font-size="15" fill="#182230">exp: +3600s (1 hora) | JWT_SECRET</text>
+                            </g>
+
+                            <!-- Seta descendo -->
+                            <path d="M 747 150 L 747 215 L 230 215 L 230 255" fill="none" stroke="#182230" stroke-width="3.5" class="flow-line"/>
+
+                            <!-- Passo 3: Requisição Protegida -->
+                            <g transform="translate(20, 258)">
+                                <rect x="4" y="4" width="420" height="145" rx="18" fill="#182230"/>
+                                <rect x="0" y="0" width="420" height="145" rx="18" fill="#ffffff" stroke="#182230" stroke-width="3.5"/>
+                                <text x="24" y="38" font-family="JetBrains Mono" font-weight="700" font-size="18" fill="#182230">3. Requisição em /api/**</text>
+                                <rect x="24" y="56" width="372" height="38" rx="10" fill="#182230"/>
+                                <text x="210" y="81" text-anchor="middle" font-family="JetBrains Mono" font-size="14" fill="#6ee7b7">Authorization: Bearer &lt;JWT&gt;</text>
+                                <text x="24" y="124" font-family="Plus Jakarta Sans" font-weight="600" font-size="16" fill="#4b5563">Sem token ou inválido → 401 Unauthorized</text>
+                            </g>
+
+                            <path d="M 445 330 L 535 330" fill="none" stroke="#182230" stroke-width="3.5" class="flow-line"/>
+
+                            <!-- Passo 4: SecurityFilter -->
+                            <g transform="translate(540, 258)">
+                                <rect x="4" y="4" width="415" height="145" rx="18" fill="#182230"/>
+                                <rect x="0" y="0" width="415" height="145" rx="18" fill="#d1fae5" stroke="#182230" stroke-width="3.5"/>
+                                <text x="24" y="38" font-family="JetBrains Mono" font-weight="700" font-size="18" fill="#182230">4. SecurityFilter (Stateless)</text>
+                                <text x="24" y="72" font-family="Plus Jakarta Sans" font-weight="600" font-size="17" fill="#182230">• Valida assinatura e expiração</text>
+                                <text x="24" y="102" font-family="Plus Jakarta Sans" font-weight="600" font-size="17" fill="#182230">• Injeta userId no SecurityContext</text>
+                                <text x="24" y="130" font-family="Plus Jakarta Sans" font-weight="600" font-size="17" fill="#182230">• Sem consulta ao banco por request</text>
+                            </g>
+
+                            <!-- Passo 5: Isolamento -->
+                            <path d="M 747 408 L 747 455" fill="none" stroke="#182230" stroke-width="3.5" class="flow-line"/>
+                            <g transform="translate(20, 458)">
+                                <rect x="4" y="4" width="935" height="120" rx="18" fill="#182230"/>
+                                <rect x="0" y="0" width="935" height="120" rx="18" fill="#e0e7ff" stroke="#182230" stroke-width="3.5"/>
+                                <text x="30" y="44" font-family="Bricolage Grotesque" font-weight="800" font-size="24" fill="#182230">5. Isolamento Estrito por Usuário (RN01)</text>
+                                <text x="30" y="84" font-family="Plus Jakarta Sans" font-weight="600" font-size="19" fill="#182230">Controllers passam <code>authentication.getPrincipal()</code> (userId) → usuário B nunca acessa recursos de A (404).</text>
+                            </g>
+                        </svg>
+                    </div>
+
+                    <div style="display: flex; flex-direction: column; gap: 22px;">
+                        <div class="card reveal d4 bg-indigo" style="padding: 26px;">
+                            <span class="badge" style="background: #fff; margin-bottom: 14px;">TIPO DE SESSÃO</span>
+                            <h3 style="font-size: 28px; margin-bottom: 14px;">Stateless (Token único, sem Refresh Token)</h3>
+                            <ul class="bullet-list">
+                                <li><span class="bullet-icon" style="background: #fff;">1</span><span><strong>SessionCreationPolicy.STATELESS:</strong> o servidor não guarda sessão em RAM/Redis.</span></li>
+                                <li><span class="bullet-icon" style="background: #fff;">2</span><span><strong>Sem Refresh Token:</strong> o login emite 1 Access Token JWT com validade configurável (<code>3600s</code>).</span></li>
+                                <li><span class="bullet-icon" style="background: #fff;">3</span><span><strong>Expirou?</strong> API responde <code>401</code> e o usuário faz novo login para renovar.</span></li>
+                            </ul>
+                        </div>
+
+                        <div class="card reveal d5" style="padding: 24px;">
+                            <span class="badge bg-amber" style="margin-bottom: 12px;">ROTAS PÚBLICAS</span>
+                            <p style="font-size: 19px; line-height: 1.5; color: var(--ink-soft);">
+                                <code class="mono">POST /auth/register</code><br>
+                                <code class="mono">POST /auth/login</code><br>
+                                <code class="mono">/swagger-ui/**</code> &amp; <code class="mono">/v3/api-docs/**</code><br>
+                                <code class="mono">/</code> (painel web estático)
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- =====================================================
+                 SLIDE 5: ENTRADA UNIFICADA & EXTRAÇÃO HÍBRIDA
+                 ===================================================== -->
+            <section class="slide">
+                <div class="slide-header reveal d1">
+                    <span class="kicker"><span class="kicker-dot" style="background: var(--cyan);"></span>04 • Pipeline de Digitalização</span>
+                    <span class="slide-num-badge">05 / 10</span>
+                </div>
+
+                <h2 class="reveal d2">Entrada Unificada &amp; Extração Híbrida</h2>
+                <p class="subtitle reveal d2" style="margin-bottom: 26px;">Um único endpoint <code class="mono">POST /api/documentos</code> (<code class="mono">multipart/form-data</code>, até <strong>25 MB</strong>) decide automaticamente como extrair o conteúdo.</p>
+
+                <div class="grid-3 reveal d3" style="margin-bottom: 26px;">
+                    <div class="step-card bg-amber">
+                        <div class="step-num" style="background: #fff;">A</div>
+                        <h3 style="margin-bottom: 8px;">Texto Colado ou .TXT</h3>
+                        <p style="font-size: 19px; color: var(--ink-soft); line-height: 1.4;">
+                            Leitura direta em <strong>UTF-8</strong>. Se vier apenas <code>texto</code> no formulário, ele já vira o <code>conteudoExtraido</code>.
+                        </p>
+                    </div>
+                    <div class="step-card bg-blue">
+                        <div class="step-num" style="background: #fff;">B</div>
+                        <h3 style="margin-bottom: 8px;">PDF com Texto (PDFBox)</h3>
+                        <p style="font-size: 19px; color: var(--ink-soft); line-height: 1.4;">
+                            <strong>Apache PDFBox 3.0.3</strong> lê a camada de texto via <code>PDFTextStripper</code> em milissegundos, sem acionar OCR.
+                        </p>
+                    </div>
+                    <div class="step-card bg-cyan">
+                        <div class="step-num" style="background: #fff;">C</div>
+                        <h3 style="margin-bottom: 8px;">Imagens &amp; PDFs Escaneados</h3>
+                        <p style="font-size: 19px; color: var(--ink-soft); line-height: 1.4;">
+                            Se PDF tiver &lt; 30 chars ou for <code>.png/.jpg</code>, renderiza a <strong>150 DPI</strong> (máx. <strong>5 páginas</strong>) e roda <strong>Tesseract OCR</strong> (<code>por+eng</code>).
+                        </p>
+                    </div>
+                </div>
+
+                <div class="grid-2 reveal d4" style="grid-template-columns: 1.15fr 0.85fr; gap: 28px;">
+                    <div class="card" style="padding: 24px 28px;">
+                        <h3 style="margin-bottom: 12px;">Arquivo + Orientação Opcional</h3>
+                        <p style="font-size: 20px; color: var(--ink-soft); line-height: 1.5; margin-bottom: 14px;">
+                            Quando o usuário envia <strong><code>arquivo</code> + <code>texto</code></strong> juntos, o sistema extrai o conteúdo do arquivo e passa o <code>texto</code> como <strong>orientação adicional para a IA</strong> (registrando <code>tipoEntrada = ARQUIVO_COM_ORIENTACAO</code>).
+                        </p>
+                        <div class="pill-row">
+                            <span class="badge bg-coral">Sem arquivo e sem texto → 400</span>
+                            <span class="badge bg-coral">Acima de 25 MB → 413</span>
+                            <span class="badge bg-emerald">Sem binário no banco (ADR-0001)</span>
+                        </div>
+                    </div>
+
+                    <div class="code-box">
+                        <span class="code-com">// ExtratorTextoHibrido.java</span><br>
+                        <span class="code-key">if</span> (textoPdf.length() &gt;= <span class="code-num">30</span>) <span class="code-key">return</span> textoPdf;<br><br>
+                        <span class="code-com">// Fallback automático para scan:</span><br>
+                        <span class="code-key">int</span> max = Math.min(pages, <span class="code-num">5</span>);<br>
+                        <span class="code-key">for</span> (p = <span class="code-num">0</span>; p &lt; max; p++) {<br>
+                        &nbsp;&nbsp;img = renderer.renderImageWithDPI(p, <span class="code-num">150</span>);<br>
+                        &nbsp;&nbsp;texto += ocrExecutor.extrairTexto(img);<br>
+                        }
+                    </div>
+                </div>
+            </section>
+
+            <!-- =====================================================
+                 SLIDE 6: COMUNICAÇÃO API <-> IA LOCAL (OLLAMA)
+                 ===================================================== -->
+            <section class="slide">
+                <div class="slide-header reveal d1">
+                    <span class="kicker"><span class="kicker-dot" style="background: var(--amber);"></span>05 • Inteligência Artificial Local</span>
+                    <span class="slide-num-badge">06 / 10</span>
+                </div>
+
+                <h2 class="reveal d2">Como a API conversa com a IA Local (Ollama)</h2>
+                <p class="subtitle reveal d2" style="margin-bottom: 24px;">Uma chamada HTTP REST direta via <code class="mono">RestClient</code> com Structured Output JSON e otimizada para rodar em CPU.</p>
+
+                <div class="grid-2" style="grid-template-columns: 1.25fr 0.75fr; gap: 30px; height: 675px;">
+                    <div class="diagram-frame reveal d3" style="padding: 24px;">
+                        <svg viewBox="0 0 980 600" xmlns="http://www.w3.org/2000/svg">
+                            <!-- API Box -->
+                            <g transform="translate(20, 20)">
+                                <rect x="4" y="4" width="340" height="550" rx="22" fill="#182230"/>
+                                <rect x="0" y="0" width="340" height="550" rx="22" fill="#ffffff" stroke="#182230" stroke-width="4"/>
+                                <rect x="0" y="0" width="340" height="58" rx="20" fill="#2563eb" stroke="#182230" stroke-width="4"/>
+                                <text x="170" y="37" text-anchor="middle" font-family="JetBrains Mono" font-weight="700" font-size="19" fill="#ffffff">archive-api</text>
+
+                                <rect x="22" y="84" width="296" height="92" rx="14" fill="#dbeafe" stroke="#182230" stroke-width="3"/>
+                                <text x="170" y="114" text-anchor="middle" font-family="Bricolage Grotesque" font-weight="800" font-size="19" fill="#182230">1. Prepara Contexto</text>
+                                <text x="170" y="142" text-anchor="middle" font-family="JetBrains Mono" font-size="14" fill="#182230">Trunca texto (3.500 chars)</text>
+                                <text x="170" y="162" text-anchor="middle" font-family="JetBrains Mono" font-size="14" fill="#182230">+ Lista de Categorias</text>
+
+                                <rect x="22" y="210" width="296" height="115" rx="14" fill="#fef3c7" stroke="#182230" stroke-width="3"/>
+                                <text x="170" y="242" text-anchor="middle" font-family="Bricolage Grotesque" font-weight="800" font-size="19" fill="#182230">2. RestClient POST</text>
+                                <text x="170" y="270" text-anchor="middle" font-family="JetBrains Mono" font-size="14" fill="#182230">num_ctx: 2048 | stream: false</text>
+                                <text x="170" y="292" text-anchor="middle" font-family="JetBrains Mono" font-size="14" fill="#182230">format: JSON Schema plano</text>
+                                <text x="170" y="312" text-anchor="middle" font-family="JetBrains Mono" font-size="14" fill="#182230">timeout: 30s</text>
+
+                                <rect x="22" y="362" width="296" height="162" rx="14" fill="#d1fae5" stroke="#182230" stroke-width="3"/>
+                                <text x="170" y="394" text-anchor="middle" font-family="Bricolage Grotesque" font-weight="800" font-size="19" fill="#182230">4. Decide e Persiste</text>
+                                <text x="170" y="424" text-anchor="middle" font-family="Plus Jakarta Sans" font-weight="600" font-size="16" fill="#182230">• Categoria existe → vincula</text>
+                                <text x="170" y="452" text-anchor="middle" font-family="Plus Jakarta Sans" font-weight="600" font-size="16" fill="#182230">• Nenhuma serve → Outros</text>
+                                <text x="170" y="476" text-anchor="middle" font-family="JetBrains Mono" font-size="14" fill="#182230">+ preenche categoriaSugerida</text>
+                                <text x="170" y="504" text-anchor="middle" font-family="JetBrains Mono" font-weight="700" font-size="14" fill="#065f46">Status: ANALISADO</text>
+                            </g>
+
+                            <!-- Seta Request -->
+                            <path d="M 366 250 L 598 250" fill="none" stroke="#2563eb" stroke-width="4.5" class="flow-line"/>
+                            <rect x="395" y="206" width="175" height="34" rx="8" fill="#dbeafe" stroke="#182230" stroke-width="2.5"/>
+                            <text x="482" y="228" text-anchor="middle" font-family="JetBrains Mono" font-weight="700" font-size="13" fill="#182230">POST /api/generate</text>
+
+                            <!-- Seta Response -->
+                            <path d="M 598 340 L 366 340" fill="none" stroke="#10b981" stroke-width="4.5" class="flow-line"/>
+                            <rect x="405" y="352" width="155" height="34" rx="8" fill="#d1fae5" stroke="#182230" stroke-width="2.5"/>
+                            <text x="482" y="374" text-anchor="middle" font-family="JetBrains Mono" font-weight="700" font-size="13" fill="#182230">JSON Estruturado</text>
+
+                            <!-- Ollama Box -->
+                            <g transform="translate(604, 80)">
+                                <rect x="4" y="4" width="350" height="430" rx="22" fill="#182230"/>
+                                <rect x="0" y="0" width="350" height="430" rx="22" fill="#ffffff" stroke="#182230" stroke-width="4"/>
+                                <rect x="0" y="0" width="350" height="58" rx="20" fill="#f59e0b" stroke="#182230" stroke-width="4"/>
+                                <circle cx="32" cy="29" r="8" fill="#ffffff" stroke="#182230" stroke-width="2" class="pulse-dot"/>
+                                <text x="188" y="37" text-anchor="middle" font-family="JetBrains Mono" font-weight="700" font-size="19" fill="#182230">archive-ollama</text>
+
+                                <text x="175" y="102" text-anchor="middle" font-family="Bricolage Grotesque" font-weight="800" font-size="22" fill="#182230">3. Inferência Local</text>
+                                <text x="175" y="132" text-anchor="middle" font-family="JetBrains Mono" font-size="15" fill="#4b5563">OLLAMA_MODEL=qwen2.5:1.5b</text>
+
+                                <rect x="20" y="160" width="310" height="236" rx="14" fill="#182230"/>
+                                <text x="36" y="194" font-family="JetBrains Mono" font-size="14" fill="#e5e7eb">{</text>
+                                <text x="52" y="222" font-family="JetBrains Mono" font-size="14" fill="#93c5fd">"resumo": <tspan fill="#6ee7b7">"Fatura mensal..."</tspan>,</text>
+                                <text x="52" y="250" font-family="JetBrains Mono" font-size="14" fill="#93c5fd">"categoriaEscolhida": <tspan fill="#6ee7b7">"Outros"</tspan>,</text>
+                                <text x="52" y="278" font-family="JetBrains Mono" font-size="14" fill="#93c5fd">"categoriaSugerida": <tspan fill="#fcd34d">"Imóveis"</tspan>,</text>
+                                <text x="52" y="306" font-family="JetBrains Mono" font-size="14" fill="#93c5fd">"tags": [</text>
+                                <text x="72" y="334" font-family="JetBrains Mono" font-size="14" fill="#6ee7b7">"vistoria", "laudo"</text>
+                                <text x="52" y="360" font-family="JetBrains Mono" font-size="14" fill="#93c5fd">]</text>
+                                <text x="36" y="384" font-family="JetBrains Mono" font-size="14" fill="#e5e7eb">}</text>
+                            </g>
+                        </svg>
+                    </div>
+
+                    <div style="display: flex; flex-direction: column; gap: 22px;">
+                        <div class="card reveal d4 bg-amber" style="padding: 24px;">
+                            <span class="badge" style="background: #fff; margin-bottom: 12px;">OTIMIZADO PARA CPU</span>
+                            <ul class="bullet-list">
+                                <li><span class="bullet-icon" style="background: #fff;">⚡</span><span><code>qwen2.5:1.5b</code> (~1 GB) roda sem GPU em máquinas com 8 GB RAM.</span></li>
+                                <li><span class="bullet-icon" style="background: #fff;">✂️</span><span>Contexto enxuto (<code>num_ctx: 2048</code>) evita estouro de memória.</span></li>
+                                <li><span class="bullet-icon" style="background: #fff;">🛡️</span><span><code>categoriaSugerida</code> nunca cria linha no banco sozinha (ADR-0004).</span></li>
+                            </ul>
+                        </div>
+
+                        <div class="card reveal d5 bg-indigo" style="padding: 24px;">
+                            <span class="badge" style="background: #fff; margin-bottom: 12px;">SEAM &amp; EXTENSIBILIDADE</span>
+                            <p style="font-size: 19px; line-height: 1.5; color: var(--ink);">
+                                A interface <code class="mono">AnalisadorDocumentoIA</code> desacopla a regra de negócio: hoje usa <strong>Ollama local</strong>, nos testes usa <strong>stub determinístico</strong> e no futuro aceita <strong>Groq ou Gemini</strong> sem mudar o domínio.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- =====================================================
+                 SLIDE 7: CATEGORIAS & MÁQUINA DE ESTADOS
+                 ===================================================== -->
+            <section class="slide">
+                <div class="slide-header reveal d1">
+                    <span class="kicker"><span class="kicker-dot" style="background: var(--emerald);"></span>06 • Regras de Negócio &amp; Ciclo de Vida</span>
+                    <span class="slide-num-badge">07 / 10</span>
+                </div>
+
+                <h2 class="reveal d2">Categorias &amp; Máquina de Estados (<span class="mono" style="font-size: 44px;">StatusAnalise</span>)</h2>
+                <p class="subtitle reveal d2" style="margin-bottom: 24px;">Equilíbrio entre automação pela IA, segurança operacional e controle total do Usuário.</p>
+
+                <div class="grid-2" style="gap: 32px; height: 675px;">
+                    <div class="card reveal d3" style="display: flex; flex-direction: column; justify-content: space-between;">
+                        <div>
+                            <span class="badge bg-blue" style="margin-bottom: 14px;">MODELO DE CATEGORIAS (RN02 &amp; RN07)</span>
+                            <h3 style="margin-bottom: 16px;">Padrão Globais vs. Personalizadas</h3>
+                            <div class="card-sm bg-blue" style="margin-bottom: 16px;">
+                                <strong>6 Categorias Padrão Globais (Inalteráveis):</strong><br>
+                                <span class="mono" style="font-size: 17px;">Financeiro • Acadêmico • Contrato • Pessoal • Técnico • Outros</span>
+                                <p style="font-size: 17px; margin-top: 8px; color: var(--ink-soft);">Visíveis para todos, protegidas com <code>403</code> contra edição/exclusão.</p>
+                            </div>
+                            <div class="card-sm bg-emerald">
+                                <strong>Categorias Personalizadas (do Usuário):</strong><br>
+                                <p style="font-size: 18px; margin-top: 6px; color: var(--ink-soft);">Criadas via CRUD ou aceitando uma <code>categoriaSugerida</code>. Exclusão com documento vinculado é bloqueada com <strong><code>409 Conflict</code></strong>.</p>
+                            </div>
+                        </div>
+                        <div class="card-sm" style="background: #f8fafc; font-size: 18px;">
+                            <strong>Por que assim?</strong> A IA sempre tem opções mínimas garantidas, mesmo que o usuário não crie nenhuma categoria própria.
+                        </div>
+                    </div>
+
+                    <div class="diagram-frame reveal d4" style="padding: 24px;">
+                        <svg viewBox="0 0 780 600" xmlns="http://www.w3.org/2000/svg">
+                            <!-- PENDENTE_IA -->
+                            <g transform="translate(30, 30)">
+                                <rect x="4" y="4" width="310" height="145" rx="20" fill="#182230"/>
+                                <rect x="0" y="0" width="310" height="145" rx="20" fill="#fef3c7" stroke="#182230" stroke-width="3.5"/>
+                                <text x="155" y="42" text-anchor="middle" font-family="JetBrains Mono" font-weight="700" font-size="22" fill="#182230">PENDENTE_IA</text>
+                                <text x="155" y="76" text-anchor="middle" font-family="Plus Jakarta Sans" font-weight="600" font-size="16" fill="#4b5563">Ollama offline ou timeout</text>
+                                <text x="155" y="102" text-anchor="middle" font-family="Plus Jakarta Sans" font-weight="600" font-size="16" fill="#4b5563">Categoria: Outros</text>
+                                <text x="155" y="128" text-anchor="middle" font-family="Plus Jakarta Sans" font-weight="600" font-size="16" fill="#4b5563">Resumo provisório salvo</text>
+                            </g>
+
+                            <!-- Seta Reanalisar -->
+                            <path d="M 346 102 L 435 102" fill="none" stroke="#182230" stroke-width="3.5" class="flow-line"/>
+                            <text x="390" y="88" text-anchor="middle" font-family="JetBrains Mono" font-weight="700" font-size="13" fill="#182230">/analisar</text>
+
+                            <!-- ANALISADO -->
+                            <g transform="translate(440, 30)">
+                                <rect x="4" y="4" width="310" height="145" rx="20" fill="#182230"/>
+                                <rect x="0" y="0" width="310" height="145" rx="20" fill="#d1fae5" stroke="#182230" stroke-width="3.5"/>
+                                <text x="155" y="42" text-anchor="middle" font-family="JetBrains Mono" font-weight="700" font-size="22" fill="#182230">ANALISADO</text>
+                                <text x="155" y="76" text-anchor="middle" font-family="Plus Jakarta Sans" font-weight="600" font-size="16" fill="#4b5563">Resumo + Tags pela IA</text>
+                                <text x="155" y="102" text-anchor="middle" font-family="Plus Jakarta Sans" font-weight="600" font-size="16" fill="#4b5563">Categoria existente ou</text>
+                                <text x="155" y="128" text-anchor="middle" font-family="JetBrains Mono" font-weight="700" font-size="15" fill="#065f46">categoriaSugerida</text>
+                            </g>
+
+                            <!-- Setas descendo para REVISADO -->
+                            <path d="M 185 180 L 185 330 L 230 330" fill="none" stroke="#182230" stroke-width="3.5" class="flow-line"/>
+                            <path d="M 595 180 L 595 330 L 550 330" fill="none" stroke="#182230" stroke-width="3.5" class="flow-line"/>
+
+                            <!-- Labels -->
+                            <rect x="52" y="232" width="230" height="34" rx="8" fill="#ffffff" stroke="#182230" stroke-width="2.5"/>
+                            <text x="167" y="254" text-anchor="middle" font-family="JetBrains Mono" font-weight="700" font-size="14" fill="#182230">PUT /api/documentos/{id}</text>
+
+                            <rect x="470" y="232" width="250" height="34" rx="8" fill="#ffffff" stroke="#182230" stroke-width="2.5"/>
+                            <text x="595" y="254" text-anchor="middle" font-family="JetBrains Mono" font-weight="700" font-size="14" fill="#182230">POST /aceitar-sugestao</text>
+
+                            <!-- REVISADO -->
+                            <g transform="translate(215, 290)">
+                                <rect x="4" y="4" width="350" height="150" rx="20" fill="#182230"/>
+                                <rect x="0" y="0" width="350" height="150" rx="20" fill="#dbeafe" stroke="#182230" stroke-width="3.5"/>
+                                <text x="175" y="44" text-anchor="middle" font-family="JetBrains Mono" font-weight="700" font-size="24" fill="#182230">REVISADO</text>
+                                <text x="175" y="80" text-anchor="middle" font-family="Plus Jakarta Sans" font-weight="600" font-size="17" fill="#182230">Validado/editado pelo Usuário</text>
+                                <text x="175" y="108" text-anchor="middle" font-family="Plus Jakarta Sans" font-weight="600" font-size="16" fill="#4b5563">Ou categoria sugerida aceita</text>
+                                <text x="175" y="134" text-anchor="middle" font-family="JetBrains Mono" font-size="14" fill="#1e40af">Pode ser reanalisado a qualquer momento</text>
+                            </g>
+
+                            <!-- Nota rodapé -->
+                            <rect x="30" y="485" width="720" height="82" rx="16" fill="#f8fafc" stroke="#182230" stroke-width="3"/>
+                            <text x="390" y="520" text-anchor="middle" font-family="Plus Jakarta Sans" font-weight="700" font-size="18" fill="#182230">Ao aceitar sugestão: cria/reutiliza a Categoria, vincula ao Documento</text>
+                            <text x="390" y="548" text-anchor="middle" font-family="Plus Jakarta Sans" font-weight="600" font-size="17" fill="#4b5563">e limpa o campo categoriaSugerida automaticamente.</text>
+                        </svg>
+                    </div>
+                </div>
+            </section>
+
+            <!-- =====================================================
+                 SLIDE 8: MODELO DE DADOS & CONTRATOS REST
+                 ===================================================== -->
+            <section class="slide">
+                <div class="slide-header reveal d1">
+                    <span class="kicker"><span class="kicker-dot" style="background: var(--blue);"></span>07 • Banco de Dados &amp; API REST</span>
+                    <span class="slide-num-badge">08 / 10</span>
+                </div>
+
+                <h2 class="reveal d2">Modelo Relacional (Flyway) &amp; Endpoints</h2>
+                <p class="subtitle reveal d2" style="margin-bottom: 24px;">Schema versionado (<code class="mono">V1</code>–<code class="mono">V3</code>) validado pelo Hibernate e documentado no Swagger UI.</p>
+
+                <div class="grid-2" style="grid-template-columns: 0.92fr 1.08fr; gap: 30px; height: 675px;">
+                    <div class="card reveal d3" style="padding: 24px; display: flex; flex-direction: column; gap: 16px;">
+                        <h3>Tabelas PostgreSQL 16</h3>
+                        <div class="card-sm bg-indigo">
+                            <div class="mono" style="font-weight: 700; font-size: 18px;">users (V1)</div>
+                            <div style="font-size: 17px; margin-top: 4px;"><code>id (BIGSERIAL PK)</code>, <code>name</code>, <code>email (UNIQUE)</code>, <code>password (BCrypt)</code></div>
+                        </div>
+                        <div class="card-sm bg-emerald">
+                            <div class="mono" style="font-weight: 700; font-size: 18px;">categorias (V2 + seed 6 globais)</div>
+                            <div style="font-size: 17px; margin-top: 4px;"><code>id (BIGSERIAL PK)</code>, <code>nome</code>, <code>padrao (BOOLEAN)</code>, <code>usuario_id (FK NULL)</code></div>
+                        </div>
+                        <div class="card-sm bg-amber">
+                            <div class="mono" style="font-weight: 700; font-size: 18px;">documentos (V3)</div>
+                            <div style="font-size: 17px; margin-top: 4px;">
+                                <code>id</code>, <code>usuario_id (FK)</code>, <code>categoria_id (FK)</code>, <code>titulo</code>, <code>nome_arquivo_original</code>, <code>tipo_entrada</code>, <code>conteudo_extraido (TEXT)</code>, <code>resumo (TEXT)</code>, <code>categoria_sugerida</code>, <code>tags</code>, <code>status_analise</code>, <code>criado_em</code>, <code>atualizado_em</code>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card reveal d4" style="padding: 22px 26px;">
+                        <h3 style="margin-bottom: 14px;">Contratos da API REST</h3>
+                        <table class="table-card">
+                            <thead>
+                                <tr>
+                                    <th>Rota</th>
+                                    <th>Função</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td class="mono">POST /auth/register, /login</td>
+                                    <td>Cadastro e emissão de JWT</td>
+                                </tr>
+                                <tr>
+                                    <td class="mono">GET/POST/PUT/DELETE /api/categorias</td>
+                                    <td>Globais + CRUD personalizadas (<code>409</code> em uso)</td>
+                                </tr>
+                                <tr>
+                                    <td class="mono">POST /api/documentos</td>
+                                    <td>Envio unificado (arquivo e/ou texto) + IA</td>
+                                </tr>
+                                <tr>
+                                    <td class="mono">GET /api/documentos</td>
+                                    <td>Paginação + filtros (<code>categoriaId</code>, <code>statusAnalise</code>, <code>q</code>)</td>
+                                </tr>
+                                <tr>
+                                    <td class="mono">GET/PUT/DELETE /api/documentos/{id}</td>
+                                    <td>Detalhe, edição (<code>REVISADO</code>) e exclusão</td>
+                                </tr>
+                                <tr>
+                                    <td class="mono">POST /api/documentos/{id}/analisar</td>
+                                    <td>Reanálise sob demanda (ex: sair de <code>PENDENTE_IA</code>)</td>
+                                </tr>
+                                <tr>
+                                    <td class="mono">POST /api/documentos/{id}/aceitar-sugestao</td>
+                                    <td>Cria/vincula <code>categoriaSugerida</code> e marca <code>REVISADO</code></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- =====================================================
+                 SLIDE 9: QUALIDADE, TESTES & DOCUMENTAÇÃO
+                 ===================================================== -->
+            <section class="slide">
+                <div class="slide-header reveal d1">
+                    <span class="kicker"><span class="kicker-dot" style="background: var(--emerald);"></span>08 • Engenharia, Testes &amp; Entregáveis</span>
+                    <span class="slide-num-badge">09 / 10</span>
+                </div>
+
+                <h2 class="reveal d2">Testes Automatizados &amp; Documentação</h2>
+                <p class="subtitle reveal d2" style="margin-bottom: 28px;">Suíte rápida e determinística testando pelo seam HTTP (<code class="mono">MockMvc</code> + Spring Security ativo).</p>
+
+                <div class="grid-2" style="gap: 32px; height: 660px;">
+                    <div class="card reveal d3">
+                        <span class="badge bg-emerald" style="margin-bottom: 16px;">10 TESTES PASSANDO (.\mvnw.cmd test)</span>
+                        <h3 style="margin-bottom: 18px;">Cobertura End-to-End &amp; Unitária</h3>
+                        <ul class="bullet-list">
+                            <li><span class="bullet-icon bg-emerald">✓</span><span><strong>AuthControllerTest (2):</strong> registro, conflito 409 em e-mail duplicado, login JWT, bloqueio 401 e OpenAPI público.</span></li>
+                            <li><span class="bullet-icon bg-emerald">✓</span><span><strong>CategoriaControllerTest (1):</strong> 6 globais, bloqueio 403 em padrão, CRUD e isolamento entre usuários.</span></li>
+                            <li><span class="bullet-icon bg-emerald">✓</span><span><strong>DocumentoControllerTest (1):</strong> CRUD completo, filtros, <code>REVISADO</code>, isolamento e <code>409</code> em categoria em uso.</span></li>
+                            <li><span class="bullet-icon bg-emerald">✓</span><span><strong>ExtratorTextoHibridoTest (3):</strong> <code>.txt</code> UTF-8, <code>.pdf</code> PDFBox e OCR até 5 páginas com stub.</span></li>
+                            <li><span class="bullet-icon bg-emerald">✓</span><span><strong>DocumentoIaIntegrationTest (2 + 1 ctx):</strong> classificação, sugestão, aceitar-sugestão e fallback <code>PENDENTE_IA</code>.</span></li>
+                        </ul>
+                    </div>
+
+                    <div class="card reveal d4" style="display: flex; flex-direction: column; justify-content: space-between;">
+                        <div>
+                            <span class="badge bg-indigo" style="margin-bottom: 16px;">ARTEFATOS DA DISCIPLINA</span>
+                            <h3 style="margin-bottom: 18px;">Documentação &amp; Rastreabilidade</h3>
+                            <ul class="bullet-list">
+                                <li><span class="bullet-icon bg-indigo">📄</span><span><strong>GLOSSARY.md + 4 ADRs:</strong> vocabulário único e decisões arquiteturais registradas.</span></li>
+                                <li><span class="bullet-icon bg-indigo">📋</span><span><strong>BRD &amp; ERS + Diagramas Mermaid:</strong> requisitos de negócio, funcionais, DER, classes e sequência.</span></li>
+                                <li><span class="bullet-icon bg-indigo">🧪</span><span><strong>Swagger UI + Postman Collection v2.1:</strong> login já salva o token JWT automaticamente.</span></li>
+                                <li><span class="bullet-icon bg-indigo">🎯</span><span><strong>GitHub Issues (#1–#9):</strong> Spec e tickets verticais rastreáveis entre a dupla.</span></li>
+                            </ul>
+                        </div>
+                        <div class="card-sm bg-blue" style="font-weight: 700; font-size: 19px;">
+                            @RestControllerAdvice global padroniza 400, 401, 403, 404, 409, 413 e 500.
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- =====================================================
+                 SLIDE 10: DEMONSTRAÇÃO AO VIVO & ENCERRAMENTO
+                 ===================================================== -->
+            <section class="slide">
+                <div class="slide-header reveal d1">
+                    <span class="kicker"><span class="kicker-dot" style="background: var(--amber);"></span>09 • Demonstração ao Vivo</span>
+                    <span class="slide-num-badge">10 / 10</span>
+                </div>
+
+                <div class="grid-2" style="grid-template-columns: 1.15fr 0.85fr; gap: 40px; align-items: center; height: 740px;">
+                    <div>
+                        <h2 class="reveal d2" style="font-size: 62px;">Roteiro da Demo</h2>
+                        <p class="subtitle reveal d2" style="margin-bottom: 28px;">Fluxo completo rodando nos 3 containers Docker:</p>
+
+                        <div style="display: flex; flex-direction: column; gap: 16px;">
+                            <div class="summary-step reveal d3">
+                                <span class="badge bg-blue">01</span>
+                                <span>Registrar e autenticar via <code>POST /auth/login</code> (token JWT Stateless).</span>
+                            </div>
+                            <div class="summary-step reveal d4">
+                                <span class="badge bg-cyan">02</span>
+                                <span>Enviar PDF/Imagem no <code>POST /api/documentos</code> → extração + Ollama gera resumo, tags e categoria.</span>
+                            </div>
+                            <div class="summary-step reveal d5">
+                                <span class="badge bg-amber">03</span>
+                                <span>Parar <code>archive-ollama</code> → novo envio salva em <code>PENDENTE_IA</code>; religar e chamar <code>/analisar</code>.</span>
+                            </div>
+                            <div class="summary-step reveal d6">
+                                <span class="badge bg-emerald">04</span>
+                                <span>Aceitar <code>categoriaSugerida</code> via <code>/aceitar-sugestao</code> e conferir no PostgreSQL.</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card reveal d4 bg-amber" style="padding: 40px; text-align: center;">
+                        <div style="font-size: 68px; margin-bottom: 12px;">🗂️🤖</div>
+                        <h2 style="font-size: 56px; margin-bottom: 14px;">Obrigado!</h2>
+                        <p style="font-size: 23px; font-weight: 600; color: var(--ink); line-height: 1.45; margin-bottom: 24px;">
+                            Archive — Catalogador Inteligente de Documentos com IA Local
+                        </p>
+                        <div class="card-sm" style="background: #fff; font-family: var(--font-mono); font-size: 17px; line-height: 1.7;">
+                            Ramon Dantas Policarpo &amp; João<br>
+                            Desenvolvimento Back-End • CEUB<br>
+                            Dúvidas?
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <nav class="deck-controls" aria-label="Controles da apresentação">
+        <button class="ctrl-btn" id="prevBtn" title="Slide anterior (←)">←</button>
+        <div class="progress-track">
+            <div class="progress-fill" id="progressFill"></div>
+        </div>
+        <span id="slideCounter">1 / 10</span>
+        <button class="ctrl-btn" id="nextBtn" title="Próximo slide (→)">→</button>
+    </nav>
+
+    <script>
+        /* ===========================================
+           SLIDE PRESENTATION CONTROLLER
+           Fixed 1920x1080 Stage + Keyboard/Wheel/Touch
+           =========================================== */
+        class SlidePresentation {
+            constructor() {
+                this.slides = document.querySelectorAll('.slide');
+                this.currentSlide = 0;
+                this.stage = document.getElementById('deckStage');
+                this.counter = document.getElementById('slideCounter');
+                this.progressFill = document.getElementById('progressFill');
+                this.wheelLocked = false;
+
+                this.setupStageScale();
+                this.setupKeyboardNav();
+                this.setupButtonNav();
+                this.setupWheelNav();
+                this.setupTouchNav();
+                this.showSlide(0);
+            }
+
+            setupStageScale() {
+                const scale = () => {
+                    const factor = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+                    const x = (window.innerWidth - 1920 * factor) / 2;
+                    const y = (window.innerHeight - 1080 * factor) / 2;
+                    this.stage.style.transform = `translate(${x}px, ${y}px) scale(${factor})`;
+                };
+                scale();
+                window.addEventListener('resize', scale);
+            }
+
+            setupKeyboardNav() {
+                document.addEventListener('keydown', (e) => {
+                    if (e.target.getAttribute('contenteditable') === 'true') return;
+                    if (['ArrowRight', ' ', 'PageDown'].includes(e.key)) {
+                        e.preventDefault();
+                        this.next();
+                    } else if (['ArrowLeft', 'PageUp'].includes(e.key)) {
+                        e.preventDefault();
+                        this.prev();
+                    } else if (e.key === 'Home') {
+                        e.preventDefault();
+                        this.showSlide(0);
+                    } else if (e.key === 'End') {
+                        e.preventDefault();
+                        this.showSlide(this.slides.length - 1);
+                    }
+                });
+            }
+
+            setupButtonNav() {
+                document.getElementById('prevBtn').addEventListener('click', () => this.prev());
+                document.getElementById('nextBtn').addEventListener('click', () => this.next());
+            }
+
+            setupWheelNav() {
+                window.addEventListener('wheel', (e) => {
+                    if (this.wheelLocked || Math.abs(e.deltaY) < 25) return;
+                    this.wheelLocked = true;
+                    if (e.deltaY > 0) this.next();
+                    else this.prev();
+                    setTimeout(() => { this.wheelLocked = false; }, 450);
+                }, { passive: true });
+            }
+
+            setupTouchNav() {
+                let startX = 0;
+                window.addEventListener('touchstart', (e) => {
+                    startX = e.changedTouches[0].screenX;
+                }, { passive: true });
+                window.addEventListener('touchend', (e) => {
+                    const diff = e.changedTouches[0].screenX - startX;
+                    if (diff < -50) this.next();
+                    else if (diff > 50) this.prev();
+                }, { passive: true });
+            }
+
+            next() {
+                this.showSlide(this.currentSlide + 1);
+            }
+
+            prev() {
+                this.showSlide(this.currentSlide - 1);
+            }
+
+            showSlide(index) {
+                this.currentSlide = Math.max(0, Math.min(index, this.slides.length - 1));
+                this.slides.forEach((slide, i) => {
+                    slide.classList.toggle('active', i === this.currentSlide);
+                    slide.classList.toggle('visible', i === this.currentSlide);
+                });
+                const total = this.slides.length;
+                this.counter.textContent = `${this.currentSlide + 1} / ${total}`;
+                this.progressFill.style.width = `${((this.currentSlide + 1) / total) * 100}%`;
+            }
+        }
+
+        /* ===========================================
+           INLINE EDITOR CONTROLLER (Press E to Edit)
+           =========================================== */
+        class InlineEditor {
+            constructor() {
+                this.isActive = false;
+                this.storageKey = 'archive_slides_v1';
+                this.editableSelector = 'h1, h2, h3, p, .kicker, .tech-pill, .summary-step';
+                this.restoreEdits();
+                this.setupControls();
+            }
+
+            setupControls() {
+                const hotzone = document.querySelector('.edit-hotzone');
+                const editToggle = document.getElementById('editToggle');
+                let hideTimeout = null;
+
+                editToggle.addEventListener('click', () => this.toggleEditMode());
+                hotzone.addEventListener('click', () => this.toggleEditMode());
+
+                hotzone.addEventListener('mouseenter', () => {
+                    clearTimeout(hideTimeout);
+                    editToggle.classList.add('show');
+                });
+                hotzone.addEventListener('mouseleave', () => {
+                    hideTimeout = setTimeout(() => {
+                        if (!this.isActive) editToggle.classList.remove('show');
+                    }, 400);
+                });
+                editToggle.addEventListener('mouseenter', () => clearTimeout(hideTimeout));
+                editToggle.addEventListener('mouseleave', () => {
+                    hideTimeout = setTimeout(() => {
+                        if (!this.isActive) editToggle.classList.remove('show');
+                    }, 400);
+                });
+
+                document.addEventListener('keydown', (e) => {
+                    if ((e.key === 'e' || e.key === 'E') && e.target.getAttribute('contenteditable') !== 'true') {
+                        this.toggleEditMode();
+                    }
+                });
+            }
+
+            toggleEditMode() {
+                this.isActive = !this.isActive;
+                const toggleBtn = document.getElementById('editToggle');
+                toggleBtn.classList.toggle('active', this.isActive);
+                toggleBtn.classList.toggle('show', this.isActive);
+                toggleBtn.textContent = this.isActive ? '✅ Editando (E)' : '✏️ Editar';
+
+                document.querySelectorAll(this.editableSelector).forEach((el, idx) => {
+                    el.setAttribute('contenteditable', this.isActive ? 'true' : 'false');
+                    if (this.isActive) {
+                        el.addEventListener('input', () => this.saveEdits());
+                    }
+                    el.dataset.editId = idx;
+                });
+            }
+
+            saveEdits() {
+                const data = {};
+                document.querySelectorAll(this.editableSelector).forEach((el, idx) => {
+                    data[idx] = el.innerHTML;
+                });
+                localStorage.setItem(this.storageKey, JSON.stringify(data));
+            }
+
+            restoreEdits() {
+                const raw = localStorage.getItem(this.storageKey);
+                if (!raw) return;
+                try {
+                    const data = JSON.parse(raw);
+                    document.querySelectorAll(this.editableSelector).forEach((el, idx) => {
+                        if (data[idx] !== undefined) el.innerHTML = data[idx];
+                    });
+                } catch (_) {
+                    // Ignore malformed storage
+                }
+            }
+        }
+
+        new SlidePresentation();
+        new InlineEditor();
+    </script>
+</body>
+</html>
