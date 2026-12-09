@@ -1,0 +1,18 @@
+# Agent skills (restauráveis via skills-lock.json)
+.agents/
+.claude/
+
+# Java / Maven / Spring Boot
+target/
+!.mvn/wrapper/maven-wrapper.jar
+
+# IDEs & OS
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Environment & Logs
+.env
+*.log

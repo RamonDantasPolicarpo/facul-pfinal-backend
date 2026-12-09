@@ -1,0 +1,108 @@
+# Projeto - Desenvolvimento de Sistemas
+
+Prezados alunos,
+
+Como parte da disciplina, vocês deverão desenvolver um projeto atendendo aos seguintes requisitos mínimos:
+
+## Requisitos do Projeto
+
+- **Levantamento de regras de negócio / Requisitos de negócio:** BRD (*Business Requirements Document* / Documento de Requisitos de Negócio);
+- **Levantamento de requisitos:** Requisitos funcionais e não funcionais, de forma simples. Documento de Especificação de Requisitos de Software (ERS) — em inglês, *Software Requirements Specification* (SRS);
+- **Planejamento de atividades:** Apresentar as evidências quanto ao planejamento da execução com cronograma e divisão de tarefas;
+- **Diagramas:** Diagramas de Casos de Uso, Diagrama de Classes, Diagrama de Entidade-Relacionamento, Diagrama de Sequência, etc.;
+- **Autenticação:** API para servir front-end de login com autenticação segura e armazenamento de credenciais adequado;
+- **APIs de CRUD:** APIs para servirem de CRUD completo (*Create*, *Read*, *Update* e *Delete*) para as principais entidades do sistema;
+- **Documentação da API:** Swagger bem documentado (fazer uso de Swagger, ou ferramenta similar, com boa documentação online);
+- **Back-end:** Preferencialmente desenvolvido em C# com .NET, mas é livre se optar por outra linguagem;
+- **Tratamento de falhas:** Tratamento de erros e exceções de forma elegante;
+- **Testes:** Implementar pelo menos 5 casos de testes automatizados;
+- **Banco de dados:** Utilizando containers Docker e framework ORM (*Object–Relational Mapping framework*);
+- **Arquitetura:** Boa arquitetura de software, garantindo modularidade e organização do código, utilizando as boas práticas de arquitetura limpa;
+- **Clean Code:** Seguindo boas práticas de desenvolvimento;
+- **Arquivo README:** Descrevendo o projeto e guia de uso com instruções necessárias para sua utilização;
+- **Tema do projeto:** Livre escolha ou escolha entre uma das sugestões abaixo.
+
+---
+
+## Sugestões de Temas para o Projeto
+
+1. Sistema de gerenciamento de tarefas
+2. Plataforma de cursos online
+3. Aplicação de controle financeiro
+4. Sistema de agendamento para clínicas
+5. Marketplace de produtos artesanais
+6. Plataforma de doação de alimentos
+7. Aplicação de rastreamento de hábitos
+8. Sistema de gerenciamento de estoque
+9. Rede social para entusiastas de um tema específico
+10. Aplicação para acompanhamento de treinos
+11. Sistema de reserva de hotéis
+12. Plataforma de compartilhamento de receitas
+13. Aplicação para organização de eventos
+14. Loja virtual
+15. Sistema de gestão de freelancers
+16. Aplicação de suporte técnico
+17. Plataforma de trocas de livros
+18. Aplicação de checklist e produtividade
+19. Sistema de gestão escolar
+20. Plataforma de aluguel de veículos
+21. Aplicação para gestão de condomínio
+22. Sistema de controle de ponto para funcionários
+23. Plataforma de apostas esportivas fictícias
+24. Sistema de pet shop e agendamento de serviços
+25. Plataforma de revisão colaborativa de textos
+26. Aplicação para monitoramento de saúde
+27. Plataforma de aluguel de espaços de coworking
+28. Sistema de consultas médicas online
+29. Plataforma de desafios de programação
+30. Sistema de gestão de projetos colaborativos
+31. Chatbot inteligente para suporte ao cliente
+32. Sistema de recomendação baseado em IA
+33. Plataforma de análise de sentimentos em redes sociais
+34. Aplicação de reconhecimento de imagens
+35. Sistema de geração automática de resumos de textos
+36. Plataforma de diagnóstico médico assistido por IA
+37. Ferramenta de detecção de fraudes financeiras
+38. Aplicação de IA para análise de currículos e recrutamento
+39. Sistema de previsão de tendências de mercado
+40. Ferramenta de tradução automática baseada em IA
+41. Dashboard de análise de vendas e desempenho comercial
+42. Painel para monitoramento de KPIs de uma empresa
+43. Sistema de BI para análise de engajamento em redes sociais
+44. Painel de controle para métricas financeiras
+45. Dashboard de análise de tráfego web e SEO
+46. Sistema para monitoramento de satisfação do cliente
+47. Painel de acompanhamento de produtividade da equipe
+48. Dashboard de gestão de estoque e logística
+49. Plataforma de análise de dados para times esportivos
+50. Painel de controle de eficiência energética
+
+---
+
+## Entregáveis do Projeto
+
+- **Código-fonte:** Entregue em arquivo compactado (retirando arquivos de dependências desnecessários por não serem personalizados) ou link para o código hospedado em um repositório seu no GitHub;
+- **Documentação técnica:** Documentação com a análise de requisitos e explicando a arquitetura e tecnologias utilizadas;
+- **Apresentação:** Demonstração do funcionamento da aplicação para toda a turma, em sala de aula.
+
+---
+
+## Resumo e Diretrizes Gerais
+
+- Tema a seu critério;
+- Back-end com API REST;
+- Linguagem de programação à sua escolha;
+- Deve possuir tela e lógica de login;
+- Deve ter fluxos de CRUD completo;
+- Colocar tratamento de erros / exceções;
+- Colocar casos de teste;
+- Utilizando banco de dados SQL ou NoSQL em container Docker;
+- Colocar o código em um repositório GitHub seu;
+- Acrescentar um **documento de evidências** bem profissional (com cabeçalho, rodapé, organizado, detalhado e robusto), documentando a sua solução e também o seu processo de planejamento e execução, fazendo uso de *prints* e informações organizadas.
+
+> Tudo o que você não souber fazer ou encontrar dificuldades, procure pesquisar, buscar apoio dos colegas e procurar o mais rapidamente o auxílio do seu professor.
+> 
+> **A criatividade e inovação serão valorizadas!** Caso tenham dúvidas, fiquem à vontade para perguntar.
+
+Atenciosamente,  
+**Seu professor, Daniel Lim-Apo**
