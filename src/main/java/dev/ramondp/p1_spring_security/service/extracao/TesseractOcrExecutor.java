@@ -21,7 +21,9 @@ public class TesseractOcrExecutor implements OcrExecutor {
                 "-l",
                 "por+eng"
         );
-        pb.redirectErrorStream(true);
+        // stderr carries Tesseract diagnostics ("Estimating resolution as ..."), never OCR text:
+        // merging it into stdout leaked those lines into the Documento's conteudoExtraido.
+        pb.redirectError(ProcessBuilder.Redirect.DISCARD);
 
         try {
             Process process = pb.start();
